@@ -1,0 +1,120 @@
+// 盡量沿用遊戲的字型與顏色，只處理按鈕排列與狀態色
+
+.toggle {
+    padding: 2rem 10rem;
+    border-radius: 3rem;
+    min-width: 110rem;
+    text-align: center;
+}
+
+.allowed {
+    background-color: rgba(84, 200, 120, 0.25);
+}
+
+.banned {
+    background-color: rgba(230, 80, 80, 0.35);
+}
+
+.mixed {
+    background-color: rgba(230, 180, 60, 0.3);
+}
+
+.feeControls {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+}
+
+.step {
+    width: 26rem;
+    height: 26rem;
+    border-radius: 3rem;
+    background-color: rgba(255, 255, 255, 0.1);
+    justify-content: center;
+    align-items: center;
+}
+
+.fee {
+    min-width: 50rem;
+    margin: 0 6rem;
+    text-align: center;
+}
+
+.source,
+.sourceLabel {
+    margin-left: 8rem;
+    font-size: 12rem;
+    opacity: 0.75;
+}
+
+.source {
+    padding: 2rem 6rem;
+    border-radius: 3rem;
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.clear {
+    padding: 2rem 8rem;
+    border-radius: 3rem;
+    font-size: 12rem;
+    text-transform: none;
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.mode {
+    padding: 2rem 6rem;
+    margin-left: 4rem;
+    border-radius: 3rem;
+    font-size: 12rem;
+    background-color: rgba(255, 255, 255, 0.08);
+    opacity: 0.7;
+}
+
+.modeActive {
+    background-color: rgba(100, 170, 255, 0.4);
+    opacity: 1;
+}
+
+.trendUp {
+    color: rgb(240, 120, 100);
+}
+
+.trendDown {
+    color: rgb(110, 210, 140);
+}
+
+.editing {
+    color: rgb(255, 200, 90);
+}
+
+.segmentList {
+    display: flex;
+    flex-direction: column;
+    max-height: 220rem;
+    overflow-y: scroll;
+    padding: 2rem 0 6rem 0;
+}
+
+.segment {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding: 3rem 8rem;
+    margin: 1rem 0;
+    border-radius: 3rem;
+    font-size: 12rem;
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+.segmentActive {
+    background-color: rgba(255, 200, 90, 0.3);
+}
+
+.segmentName {
+    margin-right: 10rem;
+}
+
+.segmentSides {
+    opacity: 0.8;
+}

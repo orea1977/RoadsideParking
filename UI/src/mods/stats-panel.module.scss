@@ -1,0 +1,26 @@
+.panel {
+    position: absolute;
+    top: 120rem;
+    left: 80rem;
+    width: 360rem;
+    pointer-events: auto;
+}
+
+.group {
+    margin: 4rem 0 2rem 0;
+    font-size: 12rem;
+    text-transform: uppercase;
+    opacity: 0.6;
+}
+
+.row {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 3rem 0;
+    border-bottom: 1rem solid rgba(255, 255, 255, 0.08);
+}
+
+.value {
+    font-weight: bold;
+}
