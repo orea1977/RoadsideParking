@@ -11,3 +11,6 @@ UI/build/
 .vs/
 .vscode/
 *.user
+
+# Local notes for Claude Code
+CLAUDE.md

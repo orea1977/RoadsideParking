@@ -106,8 +106,6 @@ dotnet build
 | `UI/src/` | 前端 React 元件 |
 | `docs/` | 設計文件 |
 
-開發細節與已確認的遊戲內部機制記錄在 [CLAUDE.md](CLAUDE.md)。
-
 ---
 
 ## English
