@@ -11,16 +11,17 @@ using Unity.Mathematics;
 namespace RoadsideParking.Systems
 {
     /// <summary>
-    /// 道路被切斷（中間接新路）、移動節點等操作時，原版會刪掉舊路段、建立新路段，規則會跟著消失。
-    /// 這個系統在同一幀找出「新建的路段」與「帶規則、正被刪除的舊路段」，
-    /// 新路段若落在舊路段上（幾何重疊），就把規則複製過去；方向相反時左右對調。
+    /// When a road is split (a new road connected in the middle), a node is moved, etc., the game deletes the old segments
+    /// and creates new ones, and the rules would be lost. In the same frame this system matches newly created segments
+    /// with deleted segments that have a rule. If a new segment lies on an old one, the rule is copied, with left and right
+    /// swapped when the direction is reversed.
     ///
-    /// 排在 Modification1：工具在 ApplyTool phase 已建立/刪除完畢，Created / Deleted 標記保留到本幀結束，
-    /// 而新車道要到 ModificationEnd 才由 ParkingRuleSystem 套用規則，時間來得及。
+    /// Runs in Modification1: tools have finished creating/deleting in the ApplyTool phase, Created / Deleted stay until
+    /// the end of the frame, and ParkingRuleSystem applies rules to the new lanes later in ModificationEnd.
     /// </summary>
     public partial class ParkingRuleInheritSystem : GameSystemBase
     {
-        /// <summary>新路段的取樣點離舊路段中心線多遠以內，算是同一條路（公尺）。</summary>
+        /// <summary>Maximum distance (meters) from a new segment's sample points to an old segment's center line to count as the same road.</summary>
         private const float kMaxDistance = 2f;
 
         private EntityQuery m_CreatedQuery;
@@ -74,8 +75,8 @@ namespace RoadsideParking.Systems
         }
 
         /// <summary>
-        /// 新路段在 1/4、1/2、3/4 處的點都要落在同一條舊路段上，才算是由它切出來的。
-        /// 只看中點的話，與舊路相交的新路也可能被誤判。
+        /// The points at 1/4, 1/2 and 3/4 of the new segment must all lie on the same old segment.
+        /// Checking only the midpoint could match a new road that merely crosses the old one.
         /// </summary>
         private static bool TryFindSource(Bezier4x3 curve, NativeArray<Curve> candidates, out int source, out bool reversed)
         {

@@ -53,12 +53,12 @@ const StatsContent = () => {
     );
 };
 
-/** 左上角工具列的按鈕，點開全城統計面板。 */
+/** Button in the top-left toolbar that opens the city statistics panel. */
 export const StatsButton = () => {
     const t = useText();
     const [open, setOpen] = useState(false);
 
-    // 面板開著時 C# 才計算統計
+    // C# only computes statistics while the panel is open
     useEffect(() => {
         trigger(GROUP, "setStatsOpen", open);
     }, [open]);

@@ -2,9 +2,9 @@ import { Component, ComponentType, ErrorInfo, PropsWithChildren, ReactNode } fro
 import { getModule } from "cs2/modding";
 
 /*
- * 注意：types/ui.d.ts 宣告了 cs2/ui 的 InfoSection / InfoRow，但遊戲執行時的 cs2/ui 並沒有匯出它們
- * （實際只有 Button、Dropdown、Panel、Tooltip… 等）。直接 import 會拿到 undefined，
- * React 拋錯後整個遊戲 UI 都會消失。所以改從遊戲自己的模組取得。
+ * Note: types/ui.d.ts declares InfoSection / InfoRow in cs2/ui, but the game's runtime cs2/ui does not export them
+ * (only Button, Dropdown, Panel, Tooltip, etc.). Importing them directly gives undefined, React throws,
+ * and the whole game UI disappears. So they are taken from the game's own modules instead.
  */
 
 const INFO_SECTION_MODULE =
@@ -45,7 +45,7 @@ const load = <T,>(path: string, name: string, fallback: T): T => {
         const module = getModule(path, name);
         if (module) return module as T;
     } catch (e) {
-        // 落到下面的 fallback
+        // fall through to the fallback below
     }
     console.warn(`RoadsideParking: ${path} ${name} not found, using fallback`);
     return fallback;
@@ -56,7 +56,7 @@ export const InfoSection: ComponentType<PropsWithChildren<InfoSectionProps>> =
 
 export const InfoRow: ComponentType<InfoRowProps> = load(INFO_ROW_MODULE, "InfoRow", FallbackRow);
 
-/** 我們的區塊出錯時只讓這個區塊消失，不要拖垮整個遊戲 UI。 */
+/** If our section crashes, only that section disappears instead of the whole game UI. */
 export class SafeBoundary extends Component<PropsWithChildren<{}>, { failed: boolean }> {
     state = { failed: false };
 

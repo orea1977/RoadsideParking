@@ -11,14 +11,14 @@ namespace RoadsideParking
 {
     public enum PanelLanguage
     {
-        /// <summary>跟隨遊戲語言</summary>
+        /// <summary>Same as the game language</summary>
         Game = 0,
         English = 1,
         TraditionalChinese = 2,
     }
 
     /// <summary>
-    /// Mod 設定頁。規則設定在道路資訊面板裡（<see cref="ParkingRuleSection"/>）。
+    /// Mod options page. Rules are edited in the road info panel (<see cref="ParkingRuleSection"/>).
     /// </summary>
     [FileLocation("ModsSettings/" + nameof(RoadsideParking) + "/" + nameof(RoadsideParking))]
     [SettingsUIGroupOrder(kBehaviorGroup, kDynamicGroup, kInterfaceGroup, kCleanupGroup)]
@@ -36,16 +36,16 @@ namespace RoadsideParking
             SetDefaults();
         }
 
-        /// <summary>禁停後立即把已停在該處的車移到附近其他車位（原版預設是等車自己開走）。</summary>
+        /// <summary>When parking is banned, move cars already parked there to nearby spaces (the game's default is to wait until they leave).</summary>
         [SettingsUISection(kSection, kBehaviorGroup)]
         public bool EvictOnBan { get; set; }
 
-        /// <summary>動態收費：平均佔用率低於此值（%）就降價。</summary>
+        /// <summary>Dynamic pricing: lower the fee when average occupancy (%) is below this.</summary>
         [SettingsUISlider(min = 0, max = 100, step = 5, unit = Unit.kPercentage)]
         [SettingsUISection(kSection, kDynamicGroup)]
         public int DynamicLowerTarget { get; set; }
 
-        /// <summary>動態收費：平均佔用率高於此值（%）就漲價。</summary>
+        /// <summary>Dynamic pricing: raise the fee when average occupancy (%) is above this.</summary>
         [SettingsUISlider(min = 0, max = 100, step = 5, unit = Unit.kPercentage)]
         [SettingsUISection(kSection, kDynamicGroup)]
         public int DynamicUpperTarget { get; set; }
@@ -58,7 +58,7 @@ namespace RoadsideParking
         [SettingsUISection(kSection, kDynamicGroup)]
         public int DynamicMaxFee { get; set; }
 
-        /// <summary>道路資訊面板「路邊停車」區塊的語言。</summary>
+        /// <summary>Language of the Roadside parking section in the road info panel.</summary>
         [SettingsUISection(kSection, kInterfaceGroup)]
         public PanelLanguage PanelLanguage { get; set; }
 
@@ -86,8 +86,8 @@ namespace RoadsideParking
     }
 
     /// <summary>
-    /// 設定頁與資訊面板（「跟隨遊戲語言」時）用的翻譯。資訊面板的字串 id 為 "RoadsideParking.*"，
-    /// 前端 UI/src/mods/texts.ts 另有一份相同內容，供玩家指定語言時使用，兩邊要一起改。
+    /// Translations for the options page and for the panels when they follow the game language. Panel string ids are "RoadsideParking.*".
+    /// UI/src/mods/texts.ts holds the same texts for when the player picks a language; keep both in sync.
     /// </summary>
     public class Locale : IDictionarySource
     {
@@ -106,7 +106,7 @@ namespace RoadsideParking
         {
             return new Dictionary<string, string>
             {
-                // 設定頁
+                // Options page
                 { m_Setting.GetSettingsLocaleID(), T("Roadside Parking", "路邊停車") },
                 { m_Setting.GetOptionTabLocaleID(Setting.kSection), T("General", "一般") },
                 { m_Setting.GetOptionGroupLocaleID(Setting.kBehaviorGroup), T("Behavior", "行為") },
@@ -154,7 +154,7 @@ namespace RoadsideParking
                       "要設定個別街道，請在遊戲中點選道路，在資訊面板的「路邊停車」區塊調整。") },
                 { m_Setting.GetOptionWarningLocaleID(nameof(Setting.RemoveAll)), T("Remove all roadside parking rules in this city?", "確定要移除這座城市所有的路邊停車規則？") },
 
-                // 資訊面板與統計面板（與 UI/src/mods/texts.ts 相同，由該檔產生）
+                // Info panel and statistics panel (same as UI/src/mods/texts.ts, generated from it)
                 { "RoadsideParking.Title", T("Roadside parking", "路邊停車") },
                 { "RoadsideParking.Left", T("Left side", "左側") },
                 { "RoadsideParking.Right", T("Right side", "右側") },

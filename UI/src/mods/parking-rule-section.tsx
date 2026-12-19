@@ -14,22 +14,22 @@ const MODE_DISTRICT = 0;
 const MODE_FIXED = 1;
 const MODE_DYNAMIC = 2;
 
-// 遊戲的貨幣符號
+// The game's currency symbol
 const formatMoney = (value: number) => `¢${value}`;
 
-/** 0 = 沒有 / 1 = 部分路段 / 2 = 全部路段 */
+/** 0 = none / 1 = some segments / 2 = all segments */
 type State = 0 | 1 | 2;
 
 interface Side {
     lanes: number;
     ban: State;
-    /** 0 = 行政區、1 = 固定、2 = 動態、3 = 混合 */
+    /** 0 = district, 1 = fixed, 2 = dynamic, 3 = mixed */
     mode: number;
     feeMin: number;
     feeMax: number;
     slots: number;
     parked: number;
-    /** 動態收費上次調整方向：1 漲、−1 降、0 不變 */
+    /** Last dynamic pricing adjustment: 1 up, −1 down, 0 unchanged */
     trend: number;
 }
 
@@ -58,7 +58,7 @@ const SideRows = ({ side, info }: { side: number; info: Side }) => {
     const banLabel = info.ban === 2 ? t("Banned") : info.ban === 1 ? t("Mixed") : t("Allowed");
     const banClass = info.ban === 2 ? styles.banned : info.ban === 1 ? styles.mixed : styles.allowed;
 
-    // 全部禁停 → 解除；其他（允許或部分禁停）→ 全部禁停
+    // Banned everywhere -> allow; otherwise (allowed or partly banned) -> ban everywhere
     const toggleBan = () => trigger(GROUP, "setBan", side, info.ban !== 2);
     const setFee = (fee: number) => trigger(GROUP, "setFee", side, Math.max(0, Math.min(MAX_FEE, fee)));
     const setMode = (mode: number) => trigger(GROUP, "setMode", side, mode);
@@ -188,7 +188,7 @@ const SegmentList = ({ segments, selected }: { segments: Segment[]; selected: nu
                         >
                             <span className={styles.segmentName}>{format(t("SegmentLabel"), index + 1, segment.length)}</span>
                             <span className={styles.segmentSides}>
-                                {`${t("Left")} ${sideSummary(segment.left, t)}　${t("Right")} ${sideSummary(segment.right, t)}`}
+                                {`${t("Left")} ${sideSummary(segment.left, t)}  ·  ${t("Right")} ${sideSummary(segment.right, t)}`}
                             </span>
                         </Button>
                     ))}

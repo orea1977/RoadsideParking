@@ -11,10 +11,10 @@ using Unity.Entities;
 namespace RoadsideParking.Systems
 {
     /// <summary>
-    /// 在原版 ParkingLaneDataSystem 重算之後、LanesModifiedSystem 送進尋路之前，
-    /// 依道路上的 ParkingRule 覆蓋停車道的禁停旗標與費率。
-    /// 原版每次重算都會清掉 ParkingDisabled 並從頭計算費率，
-    /// 所以這裡只需要「加上」規則，不需要處理「移除」規則的情況。
+    /// After the game's ParkingLaneDataSystem recalculates and before LanesModifiedSystem feeds pathfinding,
+    /// overrides the parking lanes' ban flag and fee from the road's ParkingRule.
+    /// The game clears ParkingDisabled and recomputes the fee on every recalculation,
+    /// so this only needs to add rules, never to undo them.
     /// </summary>
     public partial class ParkingRuleSystem : GameSystemBase
     {
@@ -27,7 +27,7 @@ namespace RoadsideParking.Systems
         {
             base.OnCreate();
 
-            // 與原版相同的觸發條件：停車道帶有 Updated 或 PathfindUpdated
+            // Same trigger as the game: parking lanes with Updated or PathfindUpdated
             m_LaneQuery = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[]
@@ -65,7 +65,7 @@ namespace RoadsideParking.Systems
                 m_OwnerType = m_OwnerType,
                 m_ParkingRuleData = m_ParkingRuleData,
             };
-            // Dependency 會自動包含 ParkingLaneDataSystem 寫入 ParkingLane 的 job
+            // Dependency already includes the ParkingLaneDataSystem job that writes ParkingLane
             Dependency = job.ScheduleParallel(m_LaneQuery, Dependency);
         }
 
@@ -83,7 +83,7 @@ namespace RoadsideParking.Systems
 
                 for (int i = 0; i < lanes.Length; i++)
                 {
-                    // 只有道路 edge 會被加上 ParkingRule，建築內的停車道自然會被略過
+                    // Only road edges get a ParkingRule, so parking lanes inside buildings are skipped
                     if (!m_ParkingRuleData.TryGetComponent(owners[i].m_Owner, out ParkingRule rule))
                         continue;
 

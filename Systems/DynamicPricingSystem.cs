@@ -12,14 +12,14 @@ using Unity.Mathematics;
 namespace RoadsideParking.Systems
 {
     /// <summary>
-    /// 依佔用率動態收費（設計見 docs/dynamic-pricing-design.md）。
+    /// Occupancy-based dynamic pricing (design: docs/dynamic-pricing-design.md).
     ///
-    /// 每遊戲日取樣 kSamplesPerDay 次，累計每個「動態收費路段 × 側」的佔用率；
-    /// 一天結束時依平均佔用率調整費率：高於上限 +kStep、低於下限 −kStep，夾在設定的最低/最高費率之間。
-    /// 改價透過 ParkingRuleEditSystem 的延後佇列分批送出，每幀數量有上限。
+    /// Samples kSamplesPerDay times per game day, accumulating occupancy for each dynamically priced segment side.
+    /// At the end of the day the fee is adjusted by the average: +kStep above the upper target, −kStep below the lower target,
+    /// clamped to the configured minimum/maximum fee. Changes go through ParkingRuleEditSystem's deferred queue, a limited number per frame.
     ///
-    /// 取樣累計不存檔，讀檔後重新累計（最多延後一天）。
-    /// 跟著模擬時間跑（GameSimulation phase），遊戲暫停時不執行。
+    /// Samples are not saved; after loading, accumulation starts over (at most one day of delay).
+    /// Runs on simulation time (GameSimulation phase), so it does not run while the game is paused.
     /// </summary>
     public partial class DynamicPricingSystem : GameSystemBase
     {
@@ -34,7 +34,7 @@ namespace RoadsideParking.Systems
 
         private readonly Dictionary<Entity, Accum> m_Accum = new Dictionary<Entity, Accum>();
 
-        /// <summary>每個路段每側上次調整的方向（+1 漲 / −1 降 / 0 不變），只給面板顯示用。</summary>
+        /// <summary>Direction of the last adjustment per segment side (+1 up / −1 down / 0 unchanged), for display only.</summary>
         private readonly Dictionary<Entity, int2> m_LastChange = new Dictionary<Entity, int2>();
 
         private int m_SampleIndex;
@@ -57,7 +57,7 @@ namespace RoadsideParking.Systems
             m_EditSystem = World.GetOrCreateSystemManaged<ParkingRuleEditSystem>();
         }
 
-        /// <summary>上次調整方向，沒有紀錄時為 0。x = 路段左側、y = 路段右側。</summary>
+        /// <summary>Direction of the last adjustment, 0 if none. x = segment left side, y = segment right side.</summary>
         public int2 GetLastChange(Entity edge) => m_LastChange.TryGetValue(edge, out int2 v) ? v : int2.zero;
 
         protected override void OnUpdate()
@@ -140,7 +140,7 @@ namespace RoadsideParking.Systems
             }
             m_Accum.Clear();
 
-            // 規則已移除的路段不再需要顯示方向
+            // Segments whose rule was removed no longer need a direction
             var stale = new List<Entity>();
             foreach (Entity edge in m_LastChange.Keys)
             {
@@ -154,7 +154,7 @@ namespace RoadsideParking.Systems
                 Mod.log.Info($"Dynamic pricing: adjusting {changed} segment(s)");
         }
 
-        /// <returns>新費率；不需要改時回傳 −1。</returns>
+        /// <returns>The new fee, or −1 if it does not change.</returns>
         private static int NewFee(ParkingRule rule, bool rightSide, float sum, int count,
             float lower, float upper, int minFee, int maxFee, ref int direction)
         {

@@ -11,9 +11,9 @@ using Unity.Entities;
 namespace RoadsideParking.Systems
 {
     /// <summary>
-    /// 提供前端需要的全域狀態：面板語言、全城統計。
-    /// 排在 UIUpdate，UISystemBase.OnUpdate 會每幀更新 GetterValueBinding，值有變才送到前端。
-    /// 全城統計只在統計面板打開時計算，每 kStatsInterval 幀一次。
+    /// Global state for the front end: panel language and city statistics.
+    /// Runs in UIUpdate; UISystemBase.OnUpdate updates GetterValueBindings every frame and sends values only when they change.
+    /// City statistics are only computed while the statistics panel is open, every kStatsInterval frames.
     /// </summary>
     public partial class ParkingUISystem : UISystemBase
     {
@@ -55,7 +55,7 @@ namespace RoadsideParking.Systems
             AddBinding(new TriggerBinding<bool>(ParkingRuleSection.kBindingGroup, "setStatsOpen", open =>
             {
                 m_StatsOpen = open;
-                m_StatsCounter = kStatsInterval; // 打開時立刻算一次
+                m_StatsCounter = kStatsInterval; // compute once right away when opened
             }));
         }
 
@@ -94,7 +94,7 @@ namespace RoadsideParking.Systems
             }
             m_RuleStreets = m_Streets.Count;
 
-            // 全城路邊停車（只算道路上的停車道，不含建築停車場）
+            // City-wide roadside parking (parking lanes on roads only, not parking lots)
             m_Stats.Update(this);
             m_RoadLanes = m_BannedLanes = m_Slots = m_Parked = 0;
             using (NativeArray<Entity> lanes = m_LaneQuery.ToEntityArray(Allocator.Temp))

@@ -2,10 +2,10 @@ import { bindValue, useValue } from "cs2/api";
 import { useLocalization } from "cs2/l10n";
 
 /*
- * 資訊面板與統計面板的文字。
- * 「跟隨遊戲語言」時用 C# 註冊的翻譯（Setting.cs 的 Locale，id 為 RoadsideParking.*）；
- * 玩家在 mod 設定指定語言時，改用這裡的表。兩邊內容要一起改。
- * {0}、{1}… 由 format() 代入。
+ * Texts of the info panel and the statistics panel.
+ * When following the game language, the translations registered in C# are used (Locale in Setting.cs, ids RoadsideParking.*);
+ * when the player picks a language in the mod options, these tables are used instead. Keep both in sync.
+ * {0}, {1}... are filled in by format().
  */
 
 const EN = {
@@ -99,7 +99,7 @@ const ZH: Record<TextId, string> = {
     StatsOccupancy: "停車",
 };
 
-/** 與 C# PanelLanguage 對應：0 = 跟隨遊戲、1 = English、2 = 繁體中文 */
+/** Matches C# PanelLanguage: 0 = same as game, 1 = English, 2 = Traditional Chinese */
 const language$ = bindValue<number>("roadsideParking", "language", 0);
 
 export const format = (text: string, ...args: (string | number)[]) =>

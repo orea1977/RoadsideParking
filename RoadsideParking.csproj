@@ -8,7 +8,7 @@
 		<!--The file where mod information which is required for publishing mod on PDX mods are stored-->
 		<PublishConfigurationPath>Properties\PublishConfiguration.xml</PublishConfigurationPath>
 
-		<!--UI 前端（React）專案，不要讓 MSBuild 掃 node_modules-->
+		<!--UI front-end (React) project; keep MSBuild out of node_modules-->
 		<UIProjectDir>$(MSBuildProjectDirectory)\UI</UIProjectDir>
 		<DefaultItemExcludes>$(DefaultItemExcludes);UI\**</DefaultItemExcludes>
 	</PropertyGroup>
@@ -74,8 +74,8 @@
 	</ItemGroup>
 
 	<!--
-	DeployWIP 會先刪掉整個部署資料夾再複製 DLL，所以 UI 一定要在它之後建置，
-	輸出到同一個資料夾（UI/mod.json 的 id = RoadsideParking）。
+	DeployWIP deletes the whole deploy folder before copying the DLL, so the UI must be built after it,
+	into the same folder (UI/mod.json id = RoadsideParking).
 	-->
 	<Target Name="BuildUI" AfterTargets="DeployWIP" Condition="'$(NeedBuild)'">
 		<Exec Command="npm install --no-audit --no-fund" WorkingDirectory="$(UIProjectDir)" Condition="!Exists('$(UIProjectDir)\node_modules')" />

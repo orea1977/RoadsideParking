@@ -8,12 +8,12 @@ using Unity.Mathematics;
 namespace RoadsideParking.Systems
 {
     /// <summary>
-    /// 停車道的車位數與已停車數。資訊面板、動態收費、全城統計共用。
-    /// 都在主執行緒用 ComponentLookup 讀取，呼叫前要先 Update 各 lookup。
+    /// Parking spaces and parked cars of a parking lane, shared by the info panel, dynamic pricing and city statistics.
+    /// Reads through ComponentLookups on the main thread; call Update before use.
     /// </summary>
     public struct ParkingStats
     {
-        /// <summary>沒有畫格線的停車道，每台車估計佔用的長度（公尺）。</summary>
+        /// <summary>Estimated length (meters) per car on parking lanes without marked spaces.</summary>
         private const float kUnmarkedSpacePerCar = 6f;
 
         private ComponentLookup<ParkingLane> m_ParkingLane;
@@ -43,7 +43,7 @@ namespace RoadsideParking.Systems
             m_LaneObjects.Update(system);
         }
 
-        /// <summary>取得停車道的車位數與目前停著的車數；不是停車道時回傳 false。</summary>
+        /// <summary>Gets a parking lane's spaces and currently parked cars; returns false if it is not a parking lane.</summary>
         public bool TryGetLane(Entity lane, out ParkingLane parkingLane, out int slots, out int parked)
         {
             slots = 0;
@@ -55,7 +55,7 @@ namespace RoadsideParking.Systems
                 m_PrefabRef.TryGetComponent(lane, out PrefabRef prefabRef) &&
                 m_ParkingLaneData.TryGetComponent(prefabRef.m_Prefab, out ParkingLaneData data))
             {
-                // 原版 GetParkingSlotCount 直接除以 m_SlotInterval，沒畫格線（間距 0）時改用車道長度估算
+                // The game's GetParkingSlotCount divides by m_SlotInterval; without marked spaces (interval 0) estimate from the lane length
                 slots = data.m_SlotInterval > 0f
                     ? NetUtils.GetParkingSlotCount(curve, parkingLane, data)
                     : (int)math.floor(curve.m_Length / kUnmarkedSpacePerCar);

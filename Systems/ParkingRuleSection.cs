@@ -13,15 +13,15 @@ using Unity.Mathematics;
 namespace RoadsideParking.Systems
 {
     /// <summary>
-    /// 道路資訊面板裡的「路邊停車」區塊。
+    /// The Roadside parking section of the road info panel.
     ///
-    /// 在遊戲中點道路時選到的是整條街（<see cref="Aggregate"/>），不是單一路段。
-    /// 預設設定一次套用到整條街；玩家也可以在區塊的路段清單點選單一路段，之後的設定只套用到該路段
-    /// （被選的路段會在畫面上高亮）。
-    /// 各路段的方向不一定一致，左右側一律換算成「整條街的方向」：
-    /// 沿著 AggregateElement 的順序走，路段方向相反時左右對調。
+    /// Clicking a road in the game selects the whole street (<see cref="Aggregate"/>), not a single segment.
+    /// By default changes apply to the whole street; the player can pick one segment from the section's segment list,
+    /// and changes then apply only to that segment (it is highlighted on the map).
+    /// Segments do not all point the same way, so left and right are always expressed in the street's direction:
+    /// following the AggregateElement order, left and right are swapped for segments that run the other way.
     ///
-    /// 前端元件以本類別的完整型別名稱註冊（見 UI/src/index.tsx）。
+    /// The front-end component is registered under this class's full type name (see UI/src/index.tsx).
     /// </summary>
     public partial class ParkingRuleSection : InfoSectionBase
     {
@@ -32,16 +32,16 @@ namespace RoadsideParking.Systems
         private const int kBoth = 2;
         private const int kMaxFee = 999;
 
-        // 收費模式（前端用同樣的數字）
+        // Pricing modes (the front end uses the same numbers)
         private const int kModeDistrict = 0;
         private const int kModeFixed = 1;
         private const int kModeDynamic = 2;
         private const int kModeMixed = 3;
 
-        /// <summary>規則在下一個 Modification1 才會套用、ModificationEnd 才會算出費率，所以多刷新幾幀。</summary>
+        /// <summary>Rules are applied in the next Modification1 and fees computed in ModificationEnd, so refresh for a few frames.</summary>
         private const int kRefreshFrames = 4;
 
-        /// <summary>面板開著時，每隔幾幀重新整理一次停車數。</summary>
+        /// <summary>While the panel is open, refresh parked-car counts every this many frames.</summary>
         private const int kLiveRefreshInterval = 30;
 
         private ParkingRuleEditSystem m_EditSystem;
@@ -50,9 +50,9 @@ namespace RoadsideParking.Systems
         private int m_PendingRefresh;
         private int m_LiveRefreshCounter;
 
-        /// <summary>目前顯示的街道；換街道時清掉路段選擇。</summary>
+        /// <summary>The street being shown; the segment selection is cleared when it changes.</summary>
         private Entity m_Aggregate;
-        /// <summary>選取的路段在 m_Edges 中的索引，−1 = 整條街。</summary>
+        /// <summary>Index of the selected segment in m_Edges, −1 = whole street.</summary>
         private int m_SelectedSegment = -1;
         private Entity m_HighlightedEdge;
 
@@ -101,7 +101,7 @@ namespace RoadsideParking.Systems
             }
             else if (++m_LiveRefreshCounter >= kLiveRefreshInterval)
             {
-                // 停車數會隨時間變動，面板開著時定期更新
+                // Parked-car counts change over time, so refresh periodically while the panel is open
                 m_LiveRefreshCounter = 0;
                 Refresh();
             }
@@ -180,14 +180,14 @@ namespace RoadsideParking.Systems
             writer.ArrayEnd();
         }
 
-        // ---- 前端觸發 ----
+        // ---- Front-end triggers ----
 
         private void SetBan(int side, bool banned)
         {
             Apply(side, (Entity edge, ref ParkingRule rule, bool edgeRight) => rule.SetBanned(edgeRight, banned));
         }
 
-        /// <summary>手動設定費率（改成固定費率）。負數 = 改回行政區費率。</summary>
+        /// <summary>Sets the fee manually (switches to a fixed fee). Negative = back to the district fee.</summary>
         private void SetFee(int side, int fee)
         {
             ushort value = fee < 0 ? ParkingRule.kUseDefaultFee : (ushort)math.min(fee, kMaxFee);
@@ -198,7 +198,7 @@ namespace RoadsideParking.Systems
             });
         }
 
-        /// <summary>切換收費模式：0 = 行政區、1 = 固定（從目前費率開始）、2 = 動態（從目前費率開始）。</summary>
+        /// <summary>Switches the pricing mode: 0 = district, 1 = fixed (starting from the current fee), 2 = dynamic (starting from the current fee).</summary>
         private void SetMode(int side, int mode)
         {
             m_Stats.Update(this);
@@ -260,7 +260,7 @@ namespace RoadsideParking.Systems
                     continue;
                 (Entity edge, bool reversed) = m_Edges[i];
                 m_EditSystem.TryGetRule(edge, out ParkingRule rule);
-                // 街道左側 = 路段左側，方向相反時為路段右側
+                // Street left = segment left, or segment right if the segment is reversed
                 if (side == kLeft || side == kBoth)
                     modify(edge, ref rule, edgeRight: reversed);
                 if (side == kRight || side == kBoth)
@@ -270,7 +270,7 @@ namespace RoadsideParking.Systems
             ScheduleRefresh();
         }
 
-        /// <summary>路段某一側停車道目前實際的費率（沒有停車道時為 0）。</summary>
+        /// <summary>Current actual fee of the parking lane on one side of a segment (0 if there is none).</summary>
         private int GetCurrentFee(Entity edge, bool edgeRight)
         {
             DynamicBuffer<SubLane> subLanes = EntityManager.GetBuffer<SubLane>(edge, isReadOnly: true);
@@ -289,10 +289,11 @@ namespace RoadsideParking.Systems
             RequestUpdate();
         }
 
-        // ---- 路段高亮 ----
+        // ---- Segment highlight ----
 
         /// <summary>
-        /// 由 ParkingUISystem 每幀呼叫：選取的街道換掉或取消選取時（此時面板不一定會更新本區塊），清掉高亮。
+        /// Called every frame by ParkingUISystem: clears the highlight when the selected street changes or is deselected
+        /// (the panel does not necessarily update this section then).
         /// </summary>
         public void ValidateHighlight()
         {
@@ -309,7 +310,7 @@ namespace RoadsideParking.Systems
             SetHighlight(edge);
         }
 
-        /// <summary>做法與原版 TransportationOverviewUISystem.ToggleHighlight 相同：在幀尾加減 Highlighted。</summary>
+        /// <summary>Same approach as the game's TransportationOverviewUISystem.ToggleHighlight: add/remove Highlighted at end of frame.</summary>
         private void SetHighlight(Entity edge)
         {
             if (edge == m_HighlightedEdge)
@@ -329,7 +330,7 @@ namespace RoadsideParking.Systems
             m_HighlightedEdge = edge;
         }
 
-        // ---- 取得整條街的路段與方向 ----
+        // ---- Street segments and their directions ----
 
         private bool CollectEdges()
         {
@@ -359,7 +360,7 @@ namespace RoadsideParking.Systems
             return m_Edges.Count > 0;
         }
 
-        /// <summary>路段方向是否與整條街（AggregateElement 順序）相反。</summary>
+        /// <summary>Whether the segment runs opposite to the street (AggregateElement order).</summary>
         private bool IsReversed(NativeList<Entity> edges, int index)
         {
             if (edges.Length < 2)
@@ -369,12 +370,12 @@ namespace RoadsideParking.Systems
             if (index < edges.Length - 1)
             {
                 Edge next = EntityManager.GetComponentData<Edge>(edges[index + 1]);
-                // 與下一段相接的若是起點，代表這段是倒著走的
+                // If the start node touches the next segment, this segment runs backwards
                 return edge.m_Start == next.m_Start || edge.m_Start == next.m_End;
             }
 
             Edge prev = EntityManager.GetComponentData<Edge>(edges[index - 1]);
-            // 最後一段：與上一段相接的若是終點，代表倒著走
+            // Last segment: if the end node touches the previous segment, it runs backwards
             return edge.m_End == prev.m_Start || edge.m_End == prev.m_End;
         }
 
@@ -398,7 +399,7 @@ namespace RoadsideParking.Systems
             public readonly SideInfo[] m_Sides = { new SideInfo(), new SideInfo() };
         }
 
-        /// <summary>單側（以整條街的方向）的彙總狀態。</summary>
+        /// <summary>Summary of one side (in the street's direction).</summary>
         private class SideInfo
         {
             private int m_Lanes;
@@ -436,7 +437,7 @@ namespace RoadsideParking.Systems
                 m_Parked += parked;
             }
 
-            /// <summary>0 = 沒有 / 1 = 部分 / 2 = 全部</summary>
+            /// <summary>0 = none / 1 = some / 2 = all</summary>
             private static int State(int count, int total) => count == 0 ? 0 : count == total ? 2 : 1;
 
             private int Mode()
@@ -452,10 +453,10 @@ namespace RoadsideParking.Systems
                 writer.TypeBegin("RoadsideParking.Side");
                 writer.PropertyName("lanes");
                 writer.Write(m_Lanes);
-                // 0 = 允許、1 = 部分路段禁停、2 = 全部禁停
+                // 0 = allowed, 1 = banned on some segments, 2 = banned everywhere
                 writer.PropertyName("ban");
                 writer.Write(State(m_Banned, m_Lanes));
-                // 0 = 行政區、1 = 固定、2 = 動態、3 = 混合
+                // 0 = district, 1 = fixed, 2 = dynamic, 3 = mixed
                 writer.PropertyName("mode");
                 writer.Write(m_Lanes > 0 ? Mode() : kModeDistrict);
                 writer.PropertyName("feeMin");
@@ -466,7 +467,7 @@ namespace RoadsideParking.Systems
                 writer.Write(m_Slots);
                 writer.PropertyName("parked");
                 writer.Write(m_Parked);
-                // 動態收費上次調整方向：1 = 漲、−1 = 降、0 = 不變或不一致
+                // Last dynamic pricing adjustment: 1 = up, −1 = down, 0 = unchanged or mixed
                 writer.PropertyName("trend");
                 writer.Write(m_TrendUp > 0 && m_TrendDown == 0 ? 1 : m_TrendDown > 0 && m_TrendUp == 0 ? -1 : 0);
                 writer.TypeEnd();

@@ -13,8 +13,8 @@ namespace RoadsideParking.Components
         BanBoth = BanLeft | BanRight,
 
         /// <summary>
-        /// 該側採動態收費：費率由 DynamicPricingSystem 依佔用率調整，目前值存在 m_FeeLeft / m_FeeRight。
-        /// 舊版 mod 讀到這兩個位元會忽略，把費率當固定費率使用，所以存檔格式不必升版。
+        /// The side uses dynamic pricing: DynamicPricingSystem adjusts the fee by occupancy and stores the current value in m_FeeLeft / m_FeeRight.
+        /// Older versions of the mod ignore these bits and treat the fee as fixed, so the save format version stays the same.
         /// </summary>
         DynamicLeft = 1 << 2,
         DynamicRight = 1 << 3,
@@ -22,12 +22,12 @@ namespace RoadsideParking.Components
     }
 
     /// <summary>
-    /// 掛在道路 edge 上的停車規則。
-    /// 左右側的定義與原版 ParkingLaneFlags.RightSide 一致（相對於 edge 的方向）。
+    /// Parking rule attached to a road edge.
+    /// Left and right match the game's ParkingLaneFlags.RightSide (relative to the edge direction).
     /// </summary>
     public struct ParkingRule : IComponentData, ISerializable
     {
-        /// <summary>費率為此值時代表沿用原版（行政區政策）的計算結果。</summary>
+        /// <summary>A fee with this value means "use the game's own fee" (the district policy).</summary>
         public const ushort kUseDefaultFee = ushort.MaxValue;
 
         private const byte kVersion = 1;
@@ -37,8 +37,8 @@ namespace RoadsideParking.Components
         public ushort m_FeeRight;
 
         /// <summary>
-        /// 「沒有任何自訂」的規則。注意 default(ParkingRule) 的費率是 0（免費），
-        /// 不是沿用原版，所以建立新規則時請從這裡開始。
+        /// A rule with no customization. Note that default(ParkingRule) has a fee of 0 (free),
+        /// not the game's own fee, so always start new rules from here.
         /// </summary>
         public static ParkingRule Default => new ParkingRule
         {
@@ -80,7 +80,7 @@ namespace RoadsideParking.Components
                 m_FeeLeft = fee;
         }
 
-        /// <summary>左右對調（路段方向與來源路段相反時使用）。</summary>
+        /// <summary>Swaps left and right (used when a segment runs opposite to its source segment).</summary>
         public ParkingRule Swapped()
         {
             var result = new ParkingRule { m_FeeLeft = m_FeeRight, m_FeeRight = m_FeeLeft };
@@ -106,7 +106,7 @@ namespace RoadsideParking.Components
             m_Flags = (ParkingRuleFlags)flags;
             reader.Read(out m_FeeLeft);
             reader.Read(out m_FeeRight);
-            // 之後格式有變動時，依 version 分支處理舊存檔
+            // If the format changes later, branch on version to read older saves
         }
     }
 }

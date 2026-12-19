@@ -1,13 +1,13 @@
-# 建置輸出
+# Build output
 bin/
 obj/
 Library/
 
-# 前端
+# Front end
 UI/node_modules/
 UI/build/
 
-# 編輯器
+# Editors
 .vs/
 .vscode/
 *.user
