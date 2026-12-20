@@ -4,34 +4,73 @@
 	<!--Name of the mod to display to players-->
 	<DisplayName Value="Roadside Parking" />
 	<!--Short description of the mod-->
-	<ShortDescription Value="This is a short description" />
+	<ShortDescription Value="Ban roadside parking and set parking fees per street, segment and side, with optional occupancy-based dynamic pricing." />
 	<!--Long description of the mod. Single line or multi line. Supports minimal markdown subset-->
 	<!--LongDescription Value="This is a long description" /-->
 	<LongDescription>
-This is a long description
+# Roadside Parking
+
+Manage roadside parking street by street. Ban it, set your own fees, or let fees follow demand.
+
+## Features
+- **No parking**: ban roadside parking on a whole street or a single segment, with left and right sides set separately.
+- **Parking fees**: each side can use one of three modes:
+  - **District**: the district's parking fee policy (the game's default).
+  - **Fixed**: set the fee yourself.
+  - **Dynamic**: the fee rises when the street is full and drops when it is empty, spreading parked cars to nearby streets.
+- **Parking info**: spaces, parked cars and occupancy for each side, right in the road info panel.
+- **Per-segment editing**: pick a segment from the list in the panel; it is highlighted on the map.
+- **Move parked cars**: when a banned side still has cars, a button moves them to nearby spaces. You can also turn on automatic moving when banning.
+- **Rules survive road splits**: when a road is split or rebuilt, the new segments keep the old rules.
+- **City statistics**: a button in the top-left corner shows how many streets and segments have rules and the city-wide roadside occupancy.
+- English and Traditional Chinese interface.
+
+## How to use
+Select a road. The info panel gets a **Roadside parking** section where you can toggle parking per side, choose the pricing mode and set the fee. Changes apply to the whole street unless you pick a single segment from the **Segments** list. Left and right follow the direction the street was built in.
+
+## Dynamic pricing
+Occupancy is sampled every 3 game hours. At the end of each adjustment period (3, 6, 12 or 24 hours, default 6), using only that period's samples:
+- At or above the upper target (default 85%), the fee goes up by the adjustment amount (default 5), plus the amount again for every further 5%.
+- Below the lower target (default 60%), the fee goes down by the amount.
+- Fees stay within the minimum and maximum set in the options.
+
+## How the game handles parking
+- Fees are paid **once per parking**, by private cars only, and count as parking fee income.
+- Higher fees make drivers prefer other streets.
+- Banning parking does not add a driving lane: roadside parking is a separate lane in this game.
+- By default, cars already parked stay until their owners leave; new cars just cannot park there.
+
+## Notes
+- Back up your saves before trying it. Some features, such as rule inheritance after splitting roads, are still being tested.
+- **Before uninstalling**, use Options > Roadside Parking > Remove all rules, then save your city.
+
+## 繁體中文
+依街道或單一路段、分左右側禁止路邊停車，或設定停車費（行政區／固定／動態）。動態收費會依佔用率自動漲跌，把停車需求分散到附近的街道。在遊戲中點選道路，資訊面板會出現「路邊停車」區塊。移除 mod 前，請先在設定中「移除所有規則」並存檔。
+
+Source code: https://github.com/orea1977/RoadsideParking
 	</LongDescription>
 	<!--Thumbnail-->
 	<Thumbnail Value="Properties/Thumbnail.png" />
 	<!--Screenshot, can be set multiple times-->
 	<Screenshot Value="" />
 	<!--Tag, can be set multiple times-->
-	<Tag Value="" />
+	<Tag Value="Code Mod" />
 	<!--Link to the forum post where the mod can be discussed-->
 	<ForumLink Value="" />
 	<!--Version of the mod-->
 	<ModVersion Value="0.1" />
 	<!--Recommended version of the base game to use the mod-->
-	<GameVersion Value="1.0.*" />
+	<GameVersion Value="1.7.*" />
 	<!--Dependency for the mod, can be set multiple times-->
 	<Dependency Id="" />
 	<!--Required DLC, can be set multiple times. Supported values are "Landmark Buildings", "San Fransisco Set", "Beach Properties", "Urban Promenades", "Modern Architecture"-->
 	<RequiredDLC Value="" />
 	<!--Change log for new version. Single line or multi line. Supports minimal markdown subset-->
-	<ChangeLog Value="" />
+	<ChangeLog Value="First release." />
 	<!--<ChangeLog>
 	</ChangeLog>-->
 	<!--External link, can be set multiple times. supported types are "discord", "github", "youtube", "twitch", "x", "paypal", "patreon", "buymeacoffee", "kofi", "crowdin", "gitlab", "gofundme"-->
-	<ExternalLink Type="" Url="" />
+	<ExternalLink Type="github" Url="https://github.com/orea1977/RoadsideParking" />
 	<!--Supported values Public, Private, Unlisted-->
 	<AccessLevel Value="Public" />
 </Publish>
