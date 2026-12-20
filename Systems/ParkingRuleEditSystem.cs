@@ -1,7 +1,10 @@
 using System.Collections.Generic;
+using Colossal.Serialization.Entities;
 using Game;
 using Game.Common;
 using Game.Net;
+using Game.Objects;
+using Game.Tools;
 using Game.Vehicles;
 using RoadsideParking.Components;
 using Unity.Collections;
@@ -29,6 +32,13 @@ namespace RoadsideParking.Systems
         private EntityQuery m_RuleQuery;
 
         /// <summary>
+        /// Parked cars left waiting by older versions of this mod: they have FixParkingLocation but no Updated,
+        /// so the game never processed them. See RepairStuckCars.
+        /// </summary>
+        private EntityQuery m_StuckCarQuery;
+        private EntityQuery m_ParkedCarQuery;
+
+        /// <summary>
         /// Fee updates from dynamic pricing. There can be many, so at most kDeferredPerFrame are applied per frame to spread pathfinding updates.
         /// The current rule is read when applying, and the fee only changes if that side still uses dynamic pricing, so recent player changes are kept.
         /// </summary>
@@ -39,6 +49,49 @@ namespace RoadsideParking.Systems
         {
             base.OnCreate();
             m_RuleQuery = GetEntityQuery(ComponentType.ReadOnly<ParkingRule>());
+            m_StuckCarQuery = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<ParkedCar>(), ComponentType.ReadOnly<FixParkingLocation>() },
+                None = new[] { ComponentType.ReadOnly<Updated>(), ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
+            });
+            m_ParkedCarQuery = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<ParkedCar>() },
+                None = new[]
+                {
+                    ComponentType.ReadOnly<Unspawned>(), ComponentType.ReadOnly<FixParkingLocation>(),
+                    ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>(),
+                },
+            });
+        }
+
+        /// <summary>
+        /// FixParkingLocation is not saved but ParkedCar is, so cars left stuck by older versions of this mod come back
+        /// from a save as visible parked cars with ParkedCar.m_Lane = Null and nothing pending. The game itself only leaves
+        /// m_Lane = Null on cars it also marks Unspawned, so those are sent through FixParkingLocationSystem once after loading.
+        /// </summary>
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
+        {
+            base.OnGameLoadingComplete(purpose, mode);
+            if (mode != GameMode.Game)
+                return;
+
+            using NativeArray<Entity> candidates = m_ParkedCarQuery.ToEntityArray(Allocator.Temp);
+            var cars = new NativeList<Entity>(Allocator.Temp);
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                if (EntityManager.GetComponentData<ParkedCar>(candidates[i]).m_Lane == Entity.Null)
+                    cars.Add(candidates[i]);
+            }
+
+            for (int i = 0; i < cars.Length; i++)
+                EntityManager.AddComponentData(cars[i], new FixParkingLocation(Entity.Null, cars[i]));
+            if (cars.Length > 0)
+            {
+                EntityManager.AddComponent<Updated>(cars.AsArray());
+                Mod.log.Info($"Found {cars.Length} parked car(s) without a parking lane after loading; asking the game to re-park them");
+            }
+            cars.Dispose();
         }
 
         /// <summary>Sets the rule of a road segment. Passing ParkingRule.Default clears it.</summary>
@@ -63,6 +116,9 @@ namespace RoadsideParking.Systems
 
         protected override void OnUpdate()
         {
+            if (!m_StuckCarQuery.IsEmptyIgnoreFilter)
+                RepairStuckCars();
+
             // Segments changed last frame: their parking lanes now have ParkingDisabled, so cars can be moved
             if (m_EvictNextFrame.Count > 0)
             {
@@ -183,6 +239,10 @@ namespace RoadsideParking.Systems
                 // m_ResetLocation = the vehicle itself: no position reset, just find a new space (as the game's AI systems do when parking)
                 EntityManager.AddComponentData(car, new FixParkingLocation(lanes[i], car));
             }
+            // FixParkingLocationSystem only picks up FixParkingLocation on entities that also have Updated
+            // (its query is All = Updated, Any = ParkingLane / SpawnLocation / FixParkingLocation), as the game's ReleaseCar does
+            if (cars.Length > 0)
+                EntityManager.AddComponent<Updated>(cars.AsArray());
 
             if (cars.Length > 0)
             {
@@ -193,6 +253,29 @@ namespace RoadsideParking.Systems
 
             cars.Dispose();
             lanes.Dispose();
+        }
+
+        /// <summary>
+        /// Versions before this fix added FixParkingLocation without Updated, so the game never moved those cars and they
+        /// stayed with ParkedCar.m_Lane = Null. Only cars in exactly that state are repaired, so the game's own pending
+        /// FixParkingLocation (which keeps a valid lane) is left alone.
+        /// </summary>
+        private void RepairStuckCars()
+        {
+            using NativeArray<Entity> candidates = m_StuckCarQuery.ToEntityArray(Allocator.Temp);
+            var cars = new NativeList<Entity>(candidates.Length, Allocator.Temp);
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                if (EntityManager.GetComponentData<ParkedCar>(candidates[i]).m_Lane == Entity.Null)
+                    cars.Add(candidates[i]);
+            }
+
+            if (cars.Length > 0)
+            {
+                EntityManager.AddComponent<Updated>(cars.AsArray());
+                Mod.log.Info($"Repaired {cars.Length} parked car(s) waiting to be moved");
+            }
+            cars.Dispose();
         }
 
         /// <summary>
