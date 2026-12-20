@@ -19,11 +19,13 @@ namespace RoadsideParking
 
     /// <summary>
     /// Mod options page. Rules are edited in the road info panel (<see cref="ParkingRuleSection"/>).
+    /// The class name must be unique across all mods: Setting.ApplyAndSave saves by GetType().Name and the game writes the
+    /// first registered setting with that name, so a class called "Setting" (as in the official template) may never be saved.
     /// </summary>
     [FileLocation("ModsSettings/" + nameof(RoadsideParking) + "/" + nameof(RoadsideParking))]
     [SettingsUIGroupOrder(kBehaviorGroup, kDynamicGroup, kInterfaceGroup, kCleanupGroup)]
     [SettingsUIShowGroupName(kBehaviorGroup, kDynamicGroup, kInterfaceGroup, kCleanupGroup)]
-    public class Setting : ModSetting
+    public class RoadsideParkingSetting : ModSetting
     {
         public const string kSection = "Main";
         public const string kBehaviorGroup = "Behavior";
@@ -31,7 +33,7 @@ namespace RoadsideParking
         public const string kInterfaceGroup = "Interface";
         public const string kCleanupGroup = "Cleanup";
 
-        public Setting(IMod mod) : base(mod)
+        public RoadsideParkingSetting(IMod mod) : base(mod)
         {
             SetDefaults();
         }
@@ -91,10 +93,10 @@ namespace RoadsideParking
     /// </summary>
     public class Locale : IDictionarySource
     {
-        private readonly Setting m_Setting;
+        private readonly RoadsideParkingSetting m_Setting;
         private readonly bool m_Chinese;
 
-        public Locale(Setting setting, bool chinese)
+        public Locale(RoadsideParkingSetting setting, bool chinese)
         {
             m_Setting = setting;
             m_Chinese = chinese;
@@ -108,14 +110,14 @@ namespace RoadsideParking
             {
                 // Options page
                 { m_Setting.GetSettingsLocaleID(), T("Roadside Parking", "路邊停車") },
-                { m_Setting.GetOptionTabLocaleID(Setting.kSection), T("General", "一般") },
-                { m_Setting.GetOptionGroupLocaleID(Setting.kBehaviorGroup), T("Behavior", "行為") },
-                { m_Setting.GetOptionGroupLocaleID(Setting.kDynamicGroup), T("Dynamic pricing", "動態收費") },
-                { m_Setting.GetOptionGroupLocaleID(Setting.kInterfaceGroup), T("Interface", "介面") },
-                { m_Setting.GetOptionGroupLocaleID(Setting.kCleanupGroup), T("Cleanup", "清理") },
+                { m_Setting.GetOptionTabLocaleID(RoadsideParkingSetting.kSection), T("General", "一般") },
+                { m_Setting.GetOptionGroupLocaleID(RoadsideParkingSetting.kBehaviorGroup), T("Behavior", "行為") },
+                { m_Setting.GetOptionGroupLocaleID(RoadsideParkingSetting.kDynamicGroup), T("Dynamic pricing", "動態收費") },
+                { m_Setting.GetOptionGroupLocaleID(RoadsideParkingSetting.kInterfaceGroup), T("Interface", "介面") },
+                { m_Setting.GetOptionGroupLocaleID(RoadsideParkingSetting.kCleanupGroup), T("Cleanup", "清理") },
 
-                { m_Setting.GetOptionLabelLocaleID(nameof(Setting.EvictOnBan)), T("Move parked cars away when parking is banned", "禁止停車後立即趕走車輛") },
-                { m_Setting.GetOptionDescLocaleID(nameof(Setting.EvictOnBan)),
+                { m_Setting.GetOptionLabelLocaleID(nameof(RoadsideParkingSetting.EvictOnBan)), T("Move parked cars away when parking is banned", "禁止停車後立即趕走車輛") },
+                { m_Setting.GetOptionDescLocaleID(nameof(RoadsideParkingSetting.EvictOnBan)),
                     T("When on, cars already parked on a side you ban are moved to the nearest allowed parking space right away. " +
                       "If none is found nearby, the car is put away the same way the game does when a road is demolished. " +
                       "When off (the game's default behavior), parked cars stay until their owners drive away.",
@@ -123,36 +125,36 @@ namespace RoadsideParking
                       "附近找不到車位時，比照遊戲拆除道路時的方式收起車輛。" +
                       "關閉時（遊戲原本的行為），已停的車會等車主自己開走。") },
 
-                { m_Setting.GetOptionLabelLocaleID(nameof(Setting.DynamicLowerTarget)), T("Lower target occupancy", "目標佔用率下限") },
-                { m_Setting.GetOptionDescLocaleID(nameof(Setting.DynamicLowerTarget)),
+                { m_Setting.GetOptionLabelLocaleID(nameof(RoadsideParkingSetting.DynamicLowerTarget)), T("Lower target occupancy", "目標佔用率下限") },
+                { m_Setting.GetOptionDescLocaleID(nameof(RoadsideParkingSetting.DynamicLowerTarget)),
                     T("Streets using dynamic pricing lower their fee by 5 when the average occupancy over a game day is below this value.",
                       "採動態收費的路段，一個遊戲日的平均佔用率低於此值時，費率降 5。") },
-                { m_Setting.GetOptionLabelLocaleID(nameof(Setting.DynamicUpperTarget)), T("Upper target occupancy", "目標佔用率上限") },
-                { m_Setting.GetOptionDescLocaleID(nameof(Setting.DynamicUpperTarget)),
+                { m_Setting.GetOptionLabelLocaleID(nameof(RoadsideParkingSetting.DynamicUpperTarget)), T("Upper target occupancy", "目標佔用率上限") },
+                { m_Setting.GetOptionDescLocaleID(nameof(RoadsideParkingSetting.DynamicUpperTarget)),
                     T("Streets using dynamic pricing raise their fee by 5 when the average occupancy over a game day is above this value.",
                       "採動態收費的路段，一個遊戲日的平均佔用率高於此值時，費率漲 5。") },
-                { m_Setting.GetOptionLabelLocaleID(nameof(Setting.DynamicMinFee)), T("Minimum fee", "最低費率") },
-                { m_Setting.GetOptionDescLocaleID(nameof(Setting.DynamicMinFee)),
+                { m_Setting.GetOptionLabelLocaleID(nameof(RoadsideParkingSetting.DynamicMinFee)), T("Minimum fee", "最低費率") },
+                { m_Setting.GetOptionDescLocaleID(nameof(RoadsideParkingSetting.DynamicMinFee)),
                     T("Dynamic pricing never goes below this fee.", "動態收費不會低於這個費率。") },
-                { m_Setting.GetOptionLabelLocaleID(nameof(Setting.DynamicMaxFee)), T("Maximum fee", "最高費率") },
-                { m_Setting.GetOptionDescLocaleID(nameof(Setting.DynamicMaxFee)),
+                { m_Setting.GetOptionLabelLocaleID(nameof(RoadsideParkingSetting.DynamicMaxFee)), T("Maximum fee", "最高費率") },
+                { m_Setting.GetOptionDescLocaleID(nameof(RoadsideParkingSetting.DynamicMaxFee)),
                     T("Dynamic pricing never goes above this fee.", "動態收費不會高於這個費率。") },
 
-                { m_Setting.GetOptionLabelLocaleID(nameof(Setting.PanelLanguage)), T("Info panel language", "資訊面板語言") },
-                { m_Setting.GetOptionDescLocaleID(nameof(Setting.PanelLanguage)),
+                { m_Setting.GetOptionLabelLocaleID(nameof(RoadsideParkingSetting.PanelLanguage)), T("Info panel language", "資訊面板語言") },
+                { m_Setting.GetOptionDescLocaleID(nameof(RoadsideParkingSetting.PanelLanguage)),
                     T("Language of the Roadside parking section in the road info panel.",
                       "道路資訊面板中「路邊停車」區塊使用的語言。") },
                 { m_Setting.GetEnumValueLocaleID(PanelLanguage.Game), T("Same as game", "跟隨遊戲語言") },
                 { m_Setting.GetEnumValueLocaleID(PanelLanguage.English), "English" },
                 { m_Setting.GetEnumValueLocaleID(PanelLanguage.TraditionalChinese), "繁體中文" },
 
-                { m_Setting.GetOptionLabelLocaleID(nameof(Setting.RemoveAll)), T("Remove all rules", "移除所有規則") },
-                { m_Setting.GetOptionDescLocaleID(nameof(Setting.RemoveAll)),
+                { m_Setting.GetOptionLabelLocaleID(nameof(RoadsideParkingSetting.RemoveAll)), T("Remove all rules", "移除所有規則") },
+                { m_Setting.GetOptionDescLocaleID(nameof(RoadsideParkingSetting.RemoveAll)),
                     T("Remove every parking rule from every road in this city. Use this before uninstalling the mod. " +
                       "To change a single street, select it in the game and use the Roadside parking section of its info panel.",
                       "移除這座城市所有道路的停車規則。移除 mod 前請先按這個並存檔。" +
                       "要設定個別街道，請在遊戲中點選道路，在資訊面板的「路邊停車」區塊調整。") },
-                { m_Setting.GetOptionWarningLocaleID(nameof(Setting.RemoveAll)), T("Remove all roadside parking rules in this city?", "確定要移除這座城市所有的路邊停車規則？") },
+                { m_Setting.GetOptionWarningLocaleID(nameof(RoadsideParkingSetting.RemoveAll)), T("Remove all roadside parking rules in this city?", "確定要移除這座城市所有的路邊停車規則？") },
 
                 // Info panel and statistics panel (same as UI/src/mods/texts.ts, generated from it)
                 { "RoadsideParking.Title", T("Roadside parking", "路邊停車") },

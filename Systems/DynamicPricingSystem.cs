@@ -112,7 +112,7 @@ namespace RoadsideParking.Systems
 
         private void Adjust()
         {
-            Setting setting = Mod.Setting;
+            RoadsideParkingSetting setting = Mod.Setting;
             float lower = (setting?.DynamicLowerTarget ?? 60) / 100f;
             float upper = (setting?.DynamicUpperTarget ?? 85) / 100f;
             int minFee = setting?.DynamicMinFee ?? 0;

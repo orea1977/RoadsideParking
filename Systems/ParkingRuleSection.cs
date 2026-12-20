@@ -202,7 +202,7 @@ namespace RoadsideParking.Systems
         private void SetMode(int side, int mode)
         {
             m_Stats.Update(this);
-            Setting setting = Mod.Setting;
+            RoadsideParkingSetting setting = Mod.Setting;
             int minFee = setting?.DynamicMinFee ?? 0;
             int maxFee = math.max(minFee, setting?.DynamicMaxFee ?? 50);
 

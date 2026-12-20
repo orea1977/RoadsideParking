@@ -13,7 +13,7 @@ namespace RoadsideParking
         public static ILog log = LogManager.GetLogger($"{nameof(RoadsideParking)}.{nameof(Mod)}").SetShowsErrorsInUI(false);
 
         /// <summary>Current settings, read by the systems (null before the mod is loaded).</summary>
-        public static Setting Setting { get; private set; }
+        public static RoadsideParkingSetting Setting { get; private set; }
 
         public void OnLoad(UpdateSystem updateSystem)
         {
@@ -23,13 +23,14 @@ namespace RoadsideParking
                 log.Info($"Current mod asset at {asset.path}");
 
             // Options page and translations; settings are saved to ModsSettings/RoadsideParking
-            Setting = new Setting(this);
+            Setting = new RoadsideParkingSetting(this);
             Setting.RegisterInOptionsUI();
             var localization = GameManager.instance.localizationManager;
             localization.AddSource("en-US", new Locale(Setting, chinese: false));
             localization.AddSource("zh-HANT", new Locale(Setting, chinese: true));
             localization.AddSource("zh-HANS", new Locale(Setting, chinese: true));
-            AssetDatabase.global.LoadSettings(nameof(RoadsideParking), Setting, new Setting(this));
+            AssetDatabase.global.LoadSettings(nameof(RoadsideParking), Setting, new RoadsideParkingSetting(this));
+            log.Info($"Settings: EvictOnBan={Setting.EvictOnBan}, dynamic {Setting.DynamicLowerTarget}-{Setting.DynamicUpperTarget}%, fee {Setting.DynamicMinFee}-{Setting.DynamicMaxFee}");
 
             // Applies UI requests: must run before ModificationEnd
             updateSystem.UpdateAt<ParkingRuleEditSystem>(SystemUpdatePhase.Modification1);
