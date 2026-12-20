@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { trigger } from "cs2/api";
-import { Button } from "cs2/ui";
+import { Button, Icon } from "cs2/ui";
 import { InfoRow, InfoSection } from "mods/game-components";
 import { format, useText } from "mods/texts";
 import styles from "./parking-rule-section.module.scss";
@@ -13,6 +13,10 @@ const MAX_FEE = 999;
 const MODE_DISTRICT = 0;
 const MODE_FIXED = 1;
 const MODE_DYNAMIC = 2;
+
+// The game's own glyphs (arrow characters such as ▴▾ are missing from the game font and show as boxes)
+const ICON_EXPAND = "Media/Glyphs/StrokeArrowDown.svg";
+const ICON_COLLAPSE = "Media/Glyphs/StrokeArrowUp.svg";
 
 // The game's currency symbol
 const formatMoney = (value: number) => `¢${value}`;
@@ -29,6 +33,8 @@ interface Side {
     feeMax: number;
     slots: number;
     parked: number;
+    /** Cars still parked on banned lanes */
+    bannedParked: number;
     /** Last dynamic pricing adjustment: 1 up, −1 down, 0 unchanged */
     trend: number;
 }
@@ -75,9 +81,11 @@ const SideRows = ({ side, info }: { side: number; info: Side }) => {
 
     const trend =
         info.mode === MODE_DYNAMIC && info.trend !== 0 ? (
-            <span className={info.trend > 0 ? styles.trendUp : styles.trendDown}>
-                {info.trend > 0 ? " ▲" : " ▼"}
-            </span>
+            <Icon
+                src={info.trend > 0 ? ICON_COLLAPSE : ICON_EXPAND}
+                tinted={info.trend > 0 ? "rgb(240, 120, 100)" : "rgb(110, 210, 140)"}
+                className={styles.trendIcon}
+            />
         ) : null;
 
     return (
@@ -96,6 +104,18 @@ const SideRows = ({ side, info }: { side: number; info: Side }) => {
                     </Button>
                 }
             />
+            {info.ban !== 0 && info.bannedParked > 0 && (
+                <InfoRow
+                    subRow
+                    left={t("StillParked")}
+                    tooltip={t("EvictTooltip")}
+                    right={
+                        <Button variant="flat" className={styles.clear} onSelect={() => trigger(GROUP, "evict", side)}>
+                            {format(t("Evict"), info.bannedParked)}
+                        </Button>
+                    }
+                />
+            )}
             {info.ban !== 2 && (
                 <>
                     <InfoRow
@@ -165,8 +185,8 @@ const SegmentList = ({ segments, selected }: { segments: Segment[]; selected: nu
                 left={`${t("Segments")} (${segments.length})`}
                 tooltip={t("SegmentsTooltip")}
                 right={
-                    <Button variant="flat" className={styles.clear} onSelect={() => setOpen(!open)}>
-                        {open ? "▴" : "▾"}
+                    <Button variant="flat" className={`${styles.clear} ${styles.expand}`} onSelect={() => setOpen(!open)}>
+                        <Icon src={open ? ICON_COLLAPSE : ICON_EXPAND} tinted className={styles.expandIcon} />
                     </Button>
                 }
             />

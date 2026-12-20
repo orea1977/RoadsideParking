@@ -75,6 +75,7 @@ namespace RoadsideParking.Systems
             AddBinding(new TriggerBinding<int, int>(kBindingGroup, "setMode", SetMode));
             AddBinding(new TriggerBinding<int>(kBindingGroup, "selectSegment", SelectSegment));
             AddBinding(new TriggerBinding(kBindingGroup, "clear", Clear));
+            AddBinding(new TriggerBinding<int>(kBindingGroup, "evict", Evict));
         }
 
         protected override void OnUpdate()
@@ -226,6 +227,26 @@ namespace RoadsideParking.Systems
                         break;
                 }
             });
+        }
+
+        /// <summary>Moves cars parked on the banned parking lanes of one side (or both) of the street or selected segment.</summary>
+        private void Evict(int side)
+        {
+            if (!CollectEdges())
+                return;
+            for (int i = 0; i < m_Edges.Count; i++)
+            {
+                if (m_SelectedSegment >= 0 && m_SelectedSegment != i)
+                    continue;
+                (Entity edge, bool reversed) = m_Edges[i];
+                // Street left = segment left, or segment right if the segment is reversed
+                bool streetLeft = side == kLeft || side == kBoth;
+                bool streetRight = side == kRight || side == kBoth;
+                m_EditSystem.RequestEvict(edge,
+                    left: reversed ? streetRight : streetLeft,
+                    right: reversed ? streetLeft : streetRight);
+            }
+            ScheduleRefresh();
         }
 
         private void SelectSegment(int index)
@@ -386,7 +407,9 @@ namespace RoadsideParking.Systems
                 DynamicBuffer<SubLane> subLanes = EntityManager.GetBuffer<SubLane>(edge, isReadOnly: true);
                 for (int i = 0; i < subLanes.Length; i++)
                 {
-                    if (EntityManager.HasComponent<ParkingLane>(subLanes[i].m_SubLane))
+                    Entity lane = subLanes[i].m_SubLane;
+                    if (EntityManager.HasComponent<ParkingLane>(lane) &&
+                        !ParkingStats.IsVirtual(EntityManager.GetComponentData<ParkingLane>(lane)))
                         return true;
                 }
             }
@@ -410,12 +433,13 @@ namespace RoadsideParking.Systems
             private int m_FeeMax;
             private int m_Slots;
             private int m_Parked;
+            private int m_BannedParked;
             private int m_TrendUp;
             private int m_TrendDown;
 
             public void Reset()
             {
-                m_Lanes = m_Banned = m_Fixed = m_Dynamic = m_Slots = m_Parked = m_TrendUp = m_TrendDown = 0;
+                m_Lanes = m_Banned = m_Fixed = m_Dynamic = m_Slots = m_Parked = m_BannedParked = m_TrendUp = m_TrendDown = 0;
                 m_FeeMin = int.MaxValue;
                 m_FeeMax = 0;
             }
@@ -435,6 +459,7 @@ namespace RoadsideParking.Systems
                 if (fee > m_FeeMax) m_FeeMax = fee;
                 m_Slots += slots;
                 m_Parked += parked;
+                if (banned) m_BannedParked += parked;
             }
 
             /// <summary>0 = none / 1 = some / 2 = all</summary>
@@ -467,6 +492,9 @@ namespace RoadsideParking.Systems
                 writer.Write(m_Slots);
                 writer.PropertyName("parked");
                 writer.Write(m_Parked);
+                // Cars still parked where parking is banned (the "move parked cars" button shows when this is above 0)
+                writer.PropertyName("bannedParked");
+                writer.Write(m_BannedParked);
                 // Last dynamic pricing adjustment: 1 = up, −1 = down, 0 = unchanged or mixed
                 writer.PropertyName("trend");
                 writer.Write(m_TrendUp > 0 && m_TrendDown == 0 ? 1 : m_TrendDown > 0 && m_TrendUp == 0 ? -1 : 0);

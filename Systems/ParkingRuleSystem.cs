@@ -88,6 +88,9 @@ namespace RoadsideParking.Systems
                         continue;
 
                     ParkingLane lane = lanes[i];
+                    // Virtual lanes are brief stopping places, not roadside parking (see ParkingStats.IsVirtual)
+                    if ((lane.m_Flags & ParkingLaneFlags.VirtualLane) != 0)
+                        continue;
                     bool rightSide = (lane.m_Flags & ParkingLaneFlags.RightSide) != 0;
 
                     if (rule.IsBanned(rightSide))

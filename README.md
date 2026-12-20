@@ -17,7 +17,7 @@ Cities: Skylines II 的路邊停車管理 mod：可以依街道或單一路段�
 - **停車資訊**：顯示每一側的車位數、已停車數與佔用率。
 - **單一路段設定**：從路段清單點選一段，只修改該路段，地圖上會標示出來。
 - **道路切斷後保留規則**：在路中間接新路、重建道路時，新路段會沿用原本的規則。
-- **禁停後移走車輛**（選用）：設為禁停時，已停在那裡的車會移到附近的車位。
+- **移走禁停路段上的車**：面板上的「移走 N 台車」按鈕可立即把已停的車移到附近車位；也可以在設定開啟「禁停後自動移車」。
 - **全城統計**：左上角按鈕開啟統計面板，顯示有規則的街道與路段數、禁停路段數、全城路邊停車佔用率。
 - 介面支援英文與繁體中文。
 
@@ -27,19 +27,20 @@ Cities: Skylines II 的路邊停車管理 mod：可以依街道或單一路段�
 2. 點左側或右側的狀態按鈕，切換「可停車／禁止停車」。
 3. 在「收費」列選擇「行政區／固定／動態」；選「固定」後可用 −/+ 調整費率。
 4. 預設套用到整條街。要只改一段，展開區塊底部的「路段」清單並點選該路段；點「整條街」回到整條街設定。
-5. 右上角的「清除」按鈕會移除整條街（或目前選取路段）的所有設定。
+5. 禁停的一側還有車停著時，會出現「移走 N 台車」按鈕；不按的話，車會等車主自己開走。
+6. 右上角的「清除」按鈕會移除整條街（或目前選取路段）的所有設定。
 
 **左右側**是以街道建造時的方向為準，不一定是畫面上的左右。
 
 ### 動態收費怎麼運作
 
-每個遊戲日取樣 8 次佔用率，一天結束時依平均值調整一次：
+每 3 個遊戲小時取樣一次佔用率，每個調整週期（設定中選 3／6／12／24 小時，預設 6 小時）結束時，依該週期內的平均值調整一次（只看這個週期的取樣，不做跨週期平均；取樣不存檔，讀檔後要經過一個完整週期才會第一次調整）：
 
 | 平均佔用率 | 調整 |
 |---|---|
-| 高於上限（預設 85%） | 漲 ¢5 |
+| 達到上限（預設 85%） | 漲一次調整金額（預設 ¢5），之後每多 5% 再加一次（例：上限 80%：80% 漲 ¢5、85% 漲 ¢10、90% 漲 ¢15） |
 | 介於上下限之間 | 不變 |
-| 低於下限（預設 60%） | 降 ¢5 |
+| 低於下限（預設 60%） | 降價（預設 ¢5） |
 
 費率會限制在設定的最低與最高費率之間。面板上的 ▲▼ 表示上次調整的方向。
 這個做法參考現實中的需求導向停車收費（例如舊金山的 SFpark）。
@@ -52,6 +53,8 @@ Cities: Skylines II 的路邊停車管理 mod：可以依街道或單一路段�
 |---|---|---|
 | 禁止停車後立即趕走車輛 | 關 | 開啟後，已停的車會移到附近允許停車的車位；關閉時等車主自己開走 |
 | 目標佔用率下限／上限 | 60% / 85% | 動態收費的調價門檻 |
+| 調整週期 | 每 6 小時 | 動態收費多久調整一次（3／6／12／24 小時），只看該週期內的佔用率 |
+| 每次調整金額 | ¢5 | 動態收費每次漲跌的金額 |
 | 最低／最高費率 | ¢0 / ¢50 | 動態收費的費率範圍 |
 | 資訊面板語言 | 跟隨遊戲 | 可指定 English 或繁體中文 |
 | 移除所有規則 | — | 移除這座城市所有規則，**移除 mod 前請先按這個並存檔** |
@@ -69,7 +72,7 @@ Cities: Skylines II 的路邊停車管理 mod：可以依街道或單一路段�
 
 - 點選道路時，遊戲選到的是整條街，所以單一路段要從面板的路段清單點選。
 - 規則繼承是比對新舊路段的位置；若移動節點使道路偏離原位超過 2 公尺，新路段不會繼承規則。
-- 動態收費的取樣累計不存檔，讀檔後最多延後一個遊戲日才調價。
+- 動態收費的取樣累計不存檔，讀檔後要經過一個完整的調整週期才會調價。
 - 移除 mod 前沒有先清除規則的話，讀檔是否正常尚未測試。
 
 ## 從原始碼建置
@@ -123,7 +126,7 @@ A roadside parking management mod for Cities: Skylines II.
 - **Parking info**: spaces, parked cars and occupancy for each side.
 - **Per-segment editing**: pick a segment from the list in the panel; it is highlighted on the map.
 - **Rules survive road splits**: when a road is split or rebuilt, the new segments keep the old rules.
-- **Move parked cars when banning** (optional).
+- **Move parked cars** off banned sides with a button in the panel, or automatically when banning (option).
 - **City statistics** panel from a button in the top-left corner.
 - English and Traditional Chinese UI.
 
@@ -132,10 +135,14 @@ A roadside parking management mod for Cities: Skylines II.
 Select a road. The info panel gets a **Roadside parking** section where you can toggle parking per side,
 choose the pricing mode and set the fee. Changes apply to the whole street unless you pick a single segment
 from the **Segments** list. Left and right follow the direction the street was built in.
+When a banned side still has parked cars, a **Move N car(s)** button moves them to nearby spaces right away.
 
-**Dynamic pricing** samples occupancy 8 times per game day. Once a day the fee goes up by 5 if the average is
-above the upper target (default 85%), or down by 5 if it is below the lower target (default 60%), within the
-minimum and maximum fee set in the mod options.
+**Dynamic pricing** samples occupancy every 3 game hours. At the end of each adjustment period (3, 6, 12 or 24 hours,
+default 6, set in the mod options), using only that period's samples: if the average reaches the upper target
+(default 85%) the fee goes up by the adjustment amount (default 5), plus the amount again for every further 5%
+(with an 80% target: 80% → +5, 85% → +10, 90% → +15). If it is below the lower target (default 60%) the fee goes
+down by the amount. Fees stay within the minimum and maximum set in the mod options. Samples are not saved, so after
+loading a save the first adjustment comes after one full period.
 
 ### Before uninstalling
 

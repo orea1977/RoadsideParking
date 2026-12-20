@@ -17,6 +17,15 @@ namespace RoadsideParking
         TraditionalChinese = 2,
     }
 
+    /// <summary>How often dynamic pricing adjusts fees. The value is the period in game hours (a multiple of the 3-hour sampling interval).</summary>
+    public enum DynamicPeriod
+    {
+        Hours3 = 3,
+        Hours6 = 6,
+        Hours12 = 12,
+        Hours24 = 24,
+    }
+
     /// <summary>
     /// Mod options page. Rules are edited in the road info panel (<see cref="ParkingRuleSection"/>).
     /// The class name must be unique across all mods: Setting.ApplyAndSave saves by GetType().Name and the game writes the
@@ -52,6 +61,15 @@ namespace RoadsideParking
         [SettingsUISection(kSection, kDynamicGroup)]
         public int DynamicUpperTarget { get; set; }
 
+        /// <summary>Dynamic pricing: how often fees are adjusted, based on the occupancy sampled during that period only.</summary>
+        [SettingsUISection(kSection, kDynamicGroup)]
+        public DynamicPeriod DynamicPeriod { get; set; }
+
+        /// <summary>Dynamic pricing: amount the fee goes up or down per adjustment.</summary>
+        [SettingsUISlider(min = 1, max = 50, step = 1, unit = Unit.kMoney)]
+        [SettingsUISection(kSection, kDynamicGroup)]
+        public int DynamicStep { get; set; }
+
         [SettingsUISlider(min = 0, max = 200, step = 5, unit = Unit.kMoney)]
         [SettingsUISection(kSection, kDynamicGroup)]
         public int DynamicMinFee { get; set; }
@@ -82,6 +100,8 @@ namespace RoadsideParking
             PanelLanguage = PanelLanguage.Game;
             DynamicLowerTarget = 60;
             DynamicUpperTarget = 85;
+            DynamicStep = 5;
+            DynamicPeriod = DynamicPeriod.Hours6;
             DynamicMinFee = 0;
             DynamicMaxFee = 50;
         }
@@ -127,12 +147,32 @@ namespace RoadsideParking
 
                 { m_Setting.GetOptionLabelLocaleID(nameof(RoadsideParkingSetting.DynamicLowerTarget)), T("Lower target occupancy", "目標佔用率下限") },
                 { m_Setting.GetOptionDescLocaleID(nameof(RoadsideParkingSetting.DynamicLowerTarget)),
-                    T("Streets using dynamic pricing lower their fee by 5 when the average occupancy over a game day is below this value.",
-                      "採動態收費的路段，一個遊戲日的平均佔用率低於此值時，費率降 5。") },
+                    T("Streets using dynamic pricing lower their fee when the average occupancy over the adjustment period is below this value.",
+                      "採動態收費的路段，調整週期內的平均佔用率低於此值時調降費率。") },
                 { m_Setting.GetOptionLabelLocaleID(nameof(RoadsideParkingSetting.DynamicUpperTarget)), T("Upper target occupancy", "目標佔用率上限") },
                 { m_Setting.GetOptionDescLocaleID(nameof(RoadsideParkingSetting.DynamicUpperTarget)),
-                    T("Streets using dynamic pricing raise their fee by 5 when the average occupancy over a game day is above this value.",
-                      "採動態收費的路段，一個遊戲日的平均佔用率高於此值時，費率漲 5。") },
+                    T("Streets using dynamic pricing raise their fee when the average occupancy over the adjustment period reaches this value: " +
+                      "by the adjustment amount, plus the amount again for every further 5%. " +
+                      "For example, with 80% and ¢5: 80% → +¢5, 85% → +¢10, 90% → +¢15.",
+                      "採動態收費的路段，調整週期內的平均佔用率達到此值時調漲費率：漲一次調整金額，之後每多 5% 再加一次。" +
+                      "例如設 80%、每次 ¢5：80% 漲 ¢5、85% 漲 ¢10、90% 漲 ¢15。") },
+                { m_Setting.GetOptionLabelLocaleID(nameof(RoadsideParkingSetting.DynamicStep)), T("Fee change per adjustment", "每次調整金額") },
+                { m_Setting.GetOptionDescLocaleID(nameof(RoadsideParkingSetting.DynamicStep)),
+                    T("How much the fee goes down below the lower target, and goes up per 5% band at or above the upper target. " +
+                      "Fees are adjusted at the end of each adjustment period.",
+                      "低於下限時調降的金額；達到上限時，每 5% 一級調漲的金額。" +
+                      "每個調整週期結束時調整一次。") },
+                { m_Setting.GetOptionLabelLocaleID(nameof(RoadsideParkingSetting.DynamicPeriod)), T("Adjustment period", "調整週期") },
+                { m_Setting.GetOptionDescLocaleID(nameof(RoadsideParkingSetting.DynamicPeriod)),
+                    T("How often dynamic pricing adjusts fees. Occupancy is sampled every 3 game hours, and each adjustment only uses " +
+                      "the samples taken since the previous one, so a short period follows current demand closely. " +
+                      "Samples are not saved: after loading a save, the first adjustment comes after one full period.",
+                      "動態收費多久調整一次。每 3 個遊戲小時取樣一次佔用率，每次調整只看上次調整後的取樣，" +
+                      "週期越短越貼近當下的需求。取樣不存檔，讀檔後要經過一個完整週期才會第一次調整。") },
+                { m_Setting.GetEnumValueLocaleID(DynamicPeriod.Hours3), T("Every 3 hours", "每 3 小時") },
+                { m_Setting.GetEnumValueLocaleID(DynamicPeriod.Hours6), T("Every 6 hours", "每 6 小時") },
+                { m_Setting.GetEnumValueLocaleID(DynamicPeriod.Hours12), T("Every 12 hours", "每 12 小時") },
+                { m_Setting.GetEnumValueLocaleID(DynamicPeriod.Hours24), T("Once a day", "每天一次") },
                 { m_Setting.GetOptionLabelLocaleID(nameof(RoadsideParkingSetting.DynamicMinFee)), T("Minimum fee", "最低費率") },
                 { m_Setting.GetOptionDescLocaleID(nameof(RoadsideParkingSetting.DynamicMinFee)),
                     T("Dynamic pricing never goes below this fee.", "動態收費不會低於這個費率。") },
@@ -171,12 +211,15 @@ namespace RoadsideParking
                 { "RoadsideParking.Fixed", T("Fixed", "固定") },
                 { "RoadsideParking.Dynamic", T("Dynamic", "動態") },
                 { "RoadsideParking.MixedMode", T("Mixed", "混合") },
-                { "RoadsideParking.ModeTooltip", T("District: use the district's parking fee policy. Fixed: set the fee yourself. Dynamic: the fee changes by 5 once per game day based on occupancy (targets are in the mod settings).", "行政區：沿用行政區的停車費政策。固定：自己設定費率。動態：每個遊戲日依佔用率調整一次，每次漲跌 5（目標佔用率在 mod 設定調整）。") },
+                { "RoadsideParking.ModeTooltip", T("District: use the district's parking fee policy. Fixed: set the fee yourself. Dynamic: the fee goes up or down based on occupancy at the end of each adjustment period (period, targets and amount are in the mod settings).", "行政區：沿用行政區的停車費政策。固定：自己設定費率。動態：每個調整週期結束時依佔用率調整（週期、目標佔用率與每次調整金額在 mod 設定調整）。") },
                 { "RoadsideParking.TrendUp", T("Raised at the last adjustment", "上次調整時漲價") },
                 { "RoadsideParking.TrendDown", T("Lowered at the last adjustment", "上次調整時降價") },
                 { "RoadsideParking.Clear", T("Reset street", "清除整條街的設定") },
                 { "RoadsideParking.ClearSegment", T("Reset segment", "清除此路段的設定") },
-                { "RoadsideParking.ToggleTooltip", T("Click to switch. Cars already parked stay until they leave, unless the option to move them is on in the mod settings.", "點一下切換。已經停著的車會等它們自己開走，除非在 mod 設定開啟了「禁止停車後立即趕走車輛」。") },
+                { "RoadsideParking.ToggleTooltip", T("Click to switch. Cars already parked stay until they leave, unless you move them with the button below or turn on the option to move them in the mod settings.", "點一下切換。已經停著的車會等它們自己開走；可以用下方的按鈕移車，或在 mod 設定開啟「禁止停車後立即趕走車輛」。") },
+                { "RoadsideParking.StillParked", T("Still parked", "仍有車停放") },
+                { "RoadsideParking.Evict", T("Move {0} car(s)", "移走 {0} 台車") },
+                { "RoadsideParking.EvictTooltip", T("Move the cars still parked here to the nearest space where parking is allowed. If none is found nearby, the car is put away the same way the game does when a road is demolished.", "把還停在這裡的車移到附近允許停車的車位。附近找不到車位時，比照遊戲拆除道路時的方式收起車輛。") },
                 { "RoadsideParking.SideTooltip", T("Left and right follow the direction the street was built in.", "左右是以街道建造時的方向為準，不一定是畫面上的左右。") },
                 { "RoadsideParking.Segments", T("Segments", "路段") },
                 { "RoadsideParking.SegmentsTooltip", T("Click a segment to change only that segment. It is highlighted on the map.", "點選路段後，設定只套用到該路段，地圖上會標示出來。") },

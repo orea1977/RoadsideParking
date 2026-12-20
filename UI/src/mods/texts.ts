@@ -25,13 +25,18 @@ const EN = {
     MixedMode: "Mixed",
     ModeTooltip:
         "District: use the district's parking fee policy. Fixed: set the fee yourself. " +
-        "Dynamic: the fee changes by 5 once per game day based on occupancy (targets are in the mod settings).",
+        "Dynamic: the fee goes up or down based on occupancy at the end of each adjustment period (period, targets and amount are in the mod settings).",
     TrendUp: "Raised at the last adjustment",
     TrendDown: "Lowered at the last adjustment",
     Clear: "Reset street",
     ClearSegment: "Reset segment",
     ToggleTooltip:
-        "Click to switch. Cars already parked stay until they leave, unless the option to move them is on in the mod settings.",
+        "Click to switch. Cars already parked stay until they leave, unless you move them with the button below or turn on the option to move them in the mod settings.",
+    StillParked: "Still parked",
+    Evict: "Move {0} car(s)",
+    EvictTooltip:
+        "Move the cars still parked here to the nearest space where parking is allowed. " +
+        "If none is found nearby, the car is put away the same way the game does when a road is demolished.",
     SideTooltip: "Left and right follow the direction the street was built in.",
     Segments: "Segments",
     SegmentsTooltip: "Click a segment to change only that segment. It is highlighted on the map.",
@@ -72,12 +77,15 @@ const ZH: Record<TextId, string> = {
     MixedMode: "混合",
     ModeTooltip:
         "行政區：沿用行政區的停車費政策。固定：自己設定費率。" +
-        "動態：每個遊戲日依佔用率調整一次，每次漲跌 5（目標佔用率在 mod 設定調整）。",
+        "動態：每個調整週期結束時依佔用率調整（週期、目標佔用率與每次調整金額在 mod 設定調整）。",
     TrendUp: "上次調整時漲價",
     TrendDown: "上次調整時降價",
     Clear: "清除整條街的設定",
     ClearSegment: "清除此路段的設定",
-    ToggleTooltip: "點一下切換。已經停著的車會等它們自己開走，除非在 mod 設定開啟了「禁止停車後立即趕走車輛」。",
+    ToggleTooltip: "點一下切換。已經停著的車會等它們自己開走；可以用下方的按鈕移車，或在 mod 設定開啟「禁止停車後立即趕走車輛」。",
+    StillParked: "仍有車停放",
+    Evict: "移走 {0} 台車",
+    EvictTooltip: "把還停在這裡的車移到附近允許停車的車位。附近找不到車位時，比照遊戲拆除道路時的方式收起車輛。",
     SideTooltip: "左右是以街道建造時的方向為準，不一定是畫面上的左右。",
     Segments: "路段",
     SegmentsTooltip: "點選路段後，設定只套用到該路段，地圖上會標示出來。",

@@ -9,6 +9,7 @@ using Game.Vehicles;
 using RoadsideParking.Components;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Mathematics;
 
 namespace RoadsideParking.Systems
 {
@@ -26,10 +27,15 @@ namespace RoadsideParking.Systems
         /// Segments whose parked cars are moved away next frame. This cannot happen in the same frame: the game's
         /// FixParkingLocationSystem moves cars in Modification5, but ParkingDisabled is only written in ModificationEnd,
         /// so a car moved in the same frame would be put back in the same banned space.
+        /// The value is the segment sides to clear (ParkingRuleFlags.BanLeft / BanRight, in the segment's own direction).
         /// </summary>
-        private readonly List<Entity> m_EvictNextFrame = new List<Entity>();
-        private readonly List<Entity> m_EvictNow = new List<Entity>();
+        private readonly Dictionary<Entity, ParkingRuleFlags> m_EvictNextFrame = new Dictionary<Entity, ParkingRuleFlags>();
+        private readonly List<(Entity edge, ParkingRuleFlags sides)> m_EvictNow = new List<(Entity, ParkingRuleFlags)>();
         private EntityQuery m_RuleQuery;
+
+        /// <summary>Dynamic pricing fee range last applied; when the options change, dynamic fees are moved into the new range.</summary>
+        private int m_AppliedMinFee = -1;
+        private int m_AppliedMaxFee = -1;
 
         /// <summary>
         /// Parked cars left waiting by older versions of this mod: they have FixParkingLocation but no Updated,
@@ -76,6 +82,14 @@ namespace RoadsideParking.Systems
             if (mode != GameMode.Game)
                 return;
 
+            // Recalculate the parking lanes of every segment with a rule once, so data saved by older versions is
+            // brought up to date (e.g. virtual lanes, which used to get the ban and fee and no longer do)
+            using (NativeArray<Entity> ruleEdges = m_RuleQuery.ToEntityArray(Allocator.Temp))
+            {
+                for (int i = 0; i < ruleEdges.Length; i++)
+                    MarkParkingLanes(ruleEdges[i]);
+            }
+
             using NativeArray<Entity> candidates = m_ParkedCarQuery.ToEntityArray(Allocator.Temp);
             var cars = new NativeList<Entity>(Allocator.Temp);
             for (int i = 0; i < candidates.Length; i++)
@@ -100,6 +114,67 @@ namespace RoadsideParking.Systems
         /// <summary>Fee change from dynamic pricing (negative = leave that side unchanged).</summary>
         public void RequestDynamicFee(Entity edge, int feeLeft, int feeRight) => m_DeferredFees.Enqueue((edge, feeLeft, feeRight));
 
+        /// <summary>
+        /// When the minimum or maximum dynamic fee changes in the options (or after loading), moves every dynamically priced
+        /// side whose fee is outside the range to the nearest limit right away, instead of waiting for the next adjustment.
+        /// Goes through the deferred queue, so many segments are spread over several frames.
+        /// </summary>
+        private void ApplyDynamicFeeRange()
+        {
+            RoadsideParkingSetting setting = Mod.Setting;
+            if (setting == null)
+                return;
+            int minFee = setting.DynamicMinFee;
+            int maxFee = math.max(minFee, setting.DynamicMaxFee);
+            if (minFee == m_AppliedMinFee && maxFee == m_AppliedMaxFee)
+                return;
+            m_AppliedMinFee = minFee;
+            m_AppliedMaxFee = maxFee;
+
+            using NativeArray<Entity> edges = m_RuleQuery.ToEntityArray(Allocator.Temp);
+            using NativeArray<ParkingRule> rules = m_RuleQuery.ToComponentDataArray<ParkingRule>(Allocator.Temp);
+            int count = 0;
+            for (int i = 0; i < edges.Length; i++)
+            {
+                int feeLeft = ClampedDynamicFee(rules[i], false, minFee, maxFee);
+                int feeRight = ClampedDynamicFee(rules[i], true, minFee, maxFee);
+                if (feeLeft >= 0 || feeRight >= 0)
+                {
+                    RequestDynamicFee(edges[i], feeLeft, feeRight);
+                    count++;
+                }
+            }
+            if (count > 0)
+                Mod.log.Info($"Dynamic pricing: moving {count} segment(s) into the fee range {minFee}-{maxFee}");
+        }
+
+        /// <returns>The fee clamped to the range if that side is dynamic and outside it, otherwise −1.</returns>
+        private static int ClampedDynamicFee(ParkingRule rule, bool rightSide, int minFee, int maxFee)
+        {
+            if (!rule.IsDynamic(rightSide))
+                return -1;
+            int fee = rule.GetFee(rightSide);
+            int clamped = fee == ParkingRule.kUseDefaultFee ? minFee : math.clamp(fee, minFee, maxFee);
+            return clamped != fee ? clamped : -1;
+        }
+
+        /// <summary>
+        /// Moves cars parked on the banned parking lanes of the given segment sides (the info panel button).
+        /// Sides that are not banned are left alone.
+        /// </summary>
+        public void RequestEvict(Entity edge, bool left, bool right)
+        {
+            ParkingRuleFlags sides = (left ? ParkingRuleFlags.BanLeft : 0) | (right ? ParkingRuleFlags.BanRight : 0);
+            if (sides != 0)
+                QueueEviction(edge, sides);
+        }
+
+        private void QueueEviction(Entity edge, ParkingRuleFlags sides)
+        {
+            m_EvictNextFrame.TryGetValue(edge, out ParkingRuleFlags existing);
+            m_EvictNextFrame[edge] = existing | sides;
+        }
+
         /// <summary>Removes all rules (for the "clean up before uninstalling" options button).</summary>
         public void RequestRemoveAll() => m_RemoveAllRequested = true;
 
@@ -122,12 +197,15 @@ namespace RoadsideParking.Systems
             // Segments changed last frame: their parking lanes now have ParkingDisabled, so cars can be moved
             if (m_EvictNextFrame.Count > 0)
             {
-                m_EvictNow.AddRange(m_EvictNextFrame);
+                foreach (KeyValuePair<Entity, ParkingRuleFlags> pair in m_EvictNextFrame)
+                    m_EvictNow.Add((pair.Key, pair.Value));
                 m_EvictNextFrame.Clear();
-                foreach (Entity edge in m_EvictNow)
-                    EvictParkedCars(edge);
+                foreach ((Entity edge, ParkingRuleFlags sides) in m_EvictNow)
+                    EvictParkedCars(edge, sides);
                 m_EvictNow.Clear();
             }
+
+            ApplyDynamicFeeRange();
 
             if (m_RemoveAllRequested)
             {
@@ -185,9 +263,9 @@ namespace RoadsideParking.Systems
 
             MarkParkingLanes(edge);
 
-            if ((rule.m_Flags & ParkingRuleFlags.BanBoth) != 0 && Mod.Setting != null && Mod.Setting.EvictOnBan &&
-                !m_EvictNextFrame.Contains(edge))
-                m_EvictNextFrame.Add(edge);
+            ParkingRuleFlags banned = rule.m_Flags & ParkingRuleFlags.BanBoth;
+            if (banned != 0 && Mod.Setting != null && Mod.Setting.EvictOnBan)
+                QueueEviction(edge, banned);
         }
 
         /// <summary>
@@ -197,7 +275,7 @@ namespace RoadsideParking.Systems
         /// The game then removes the car from that lane's LaneObject list and looks for a nearby space that is not banned;
         /// if none is found it falls back to the game's own handling (the car becomes Unspawned, as when a road is demolished).
         /// </summary>
-        private void EvictParkedCars(Entity edge)
+        private void EvictParkedCars(Entity edge, ParkingRuleFlags sides)
         {
             if (!EntityManager.Exists(edge) || !EntityManager.HasBuffer<SubLane>(edge))
                 return;
@@ -211,7 +289,11 @@ namespace RoadsideParking.Systems
                 Entity lane = subLanes[i].m_SubLane;
                 if (!EntityManager.HasComponent<ParkingLane>(lane) || !EntityManager.HasBuffer<LaneObject>(lane))
                     continue;
-                if ((EntityManager.GetComponentData<ParkingLane>(lane).m_Flags & ParkingLaneFlags.ParkingDisabled) == 0)
+                ParkingLane parkingLane = EntityManager.GetComponentData<ParkingLane>(lane);
+                if ((parkingLane.m_Flags & ParkingLaneFlags.ParkingDisabled) == 0 || ParkingStats.IsVirtual(parkingLane))
+                    continue;
+                ParkingRuleFlags laneSide = ParkingStats.IsRightSide(parkingLane) ? ParkingRuleFlags.BanRight : ParkingRuleFlags.BanLeft;
+                if ((sides & laneSide) == 0)
                     continue;
 
                 DynamicBuffer<LaneObject> objects = EntityManager.GetBuffer<LaneObject>(lane, isReadOnly: true);

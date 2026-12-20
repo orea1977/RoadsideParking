@@ -35,9 +35,11 @@
 }
 
 .fee {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     min-width: 50rem;
     margin: 0 6rem;
-    text-align: center;
 }
 
 .source,
@@ -75,14 +77,6 @@
     opacity: 1;
 }
 
-.trendUp {
-    color: rgb(240, 120, 100);
-}
-
-.trendDown {
-    color: rgb(110, 210, 140);
-}
-
 .editing {
     color: rgb(255, 200, 90);
 }
@@ -117,4 +111,22 @@
 
 .segmentSides {
     opacity: 0.8;
+}
+
+.expand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4rem 8rem;
+}
+
+.expandIcon {
+    width: 16rem;
+    height: 16rem;
+}
+
+.trendIcon {
+    width: 14rem;
+    height: 14rem;
+    margin-left: 4rem;
 }

@@ -43,12 +43,15 @@ namespace RoadsideParking.Systems
             m_LaneObjects.Update(system);
         }
 
-        /// <summary>Gets a parking lane's spaces and currently parked cars; returns false if it is not a parking lane.</summary>
+        /// <summary>
+        /// Gets a parking lane's spaces and currently parked cars; returns false if it is not a parking lane,
+        /// or if it is a virtual lane (see <see cref="IsVirtual"/>).
+        /// </summary>
         public bool TryGetLane(Entity lane, out ParkingLane parkingLane, out int slots, out int parked)
         {
             slots = 0;
             parked = 0;
-            if (!m_ParkingLane.TryGetComponent(lane, out parkingLane))
+            if (!m_ParkingLane.TryGetComponent(lane, out parkingLane) || IsVirtual(parkingLane))
                 return false;
 
             if (m_Curve.TryGetComponent(lane, out Curve curve) &&
@@ -74,5 +77,13 @@ namespace RoadsideParking.Systems
         }
 
         public static bool IsRightSide(ParkingLane lane) => (lane.m_Flags & ParkingLaneFlags.RightSide) != 0;
+
+        /// <summary>
+        /// Virtual parking lanes are not roadside parking: the game adds them to roads without parking as places where
+        /// vehicles stop briefly (e.g. VehicleUtils.SetVirtualStopAtWalkExit), and its own road info view
+        /// (RoadsInfoviewUISystem.CheckParkingLanes) skips them. Most roads have them, so they must be left out
+        /// of rules and statistics.
+        /// </summary>
+        public static bool IsVirtual(ParkingLane lane) => (lane.m_Flags & ParkingLaneFlags.VirtualLane) != 0;
     }
 }

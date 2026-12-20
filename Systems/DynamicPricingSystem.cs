@@ -14,17 +14,22 @@ namespace RoadsideParking.Systems
     /// <summary>
     /// Occupancy-based dynamic pricing (design: docs/dynamic-pricing-design.md).
     ///
-    /// Samples kSamplesPerDay times per game day, accumulating occupancy for each dynamically priced segment side.
-    /// At the end of the day the fee is adjusted by the average: +kStep above the upper target, −kStep below the lower target,
+    /// Samples every kHoursPerSample game hours, accumulating occupancy for each dynamically priced segment side.
+    /// At the end of each adjustment period (options: 3, 6, 12 or 24 hours) the fee is adjusted by the average of that period's samples: at or above the upper target the fee rises by step, plus another step for every further 5 percentage points
+    /// (e.g. upper 80%: 80–84% → +step, 85–89% → +2×step, ...); below the lower target it drops by step (step is set in the options),
     /// clamped to the configured minimum/maximum fee. Changes go through ParkingRuleEditSystem's deferred queue, a limited number per frame.
     ///
-    /// Samples are not saved; after loading, accumulation starts over (at most one day of delay).
+    /// Samples are not saved; after loading, accumulation starts over (the first adjustment comes after one full period).
     /// Runs on simulation time (GameSimulation phase), so it does not run while the game is paused.
     /// </summary>
     public partial class DynamicPricingSystem : GameSystemBase
     {
+        /// <summary>Occupancy is sampled every 3 game hours; the adjustment period (options) is a multiple of this.</summary>
         public const int kSamplesPerDay = 8;
-        public const int kStep = 5;
+        public const int kHoursPerSample = 24 / kSamplesPerDay;
+        public const int kDefaultStep = 5;
+        /// <summary>Above the upper target, one more step is added for every this many percentage points.</summary>
+        public const float kRaiseBand = 0.05f;
 
         private struct Accum
         {
@@ -65,8 +70,11 @@ namespace RoadsideParking.Systems
             m_Stats.Update(this);
             Sample();
 
+            // Adjust when the period set in the options has passed, using only the samples taken during it
+            int periodHours = (int)(Mod.Setting?.DynamicPeriod ?? DynamicPeriod.Hours6);
+            int samplesPerPeriod = math.clamp(periodHours / kHoursPerSample, 1, kSamplesPerDay);
             m_SampleIndex++;
-            if (m_SampleIndex >= kSamplesPerDay)
+            if (m_SampleIndex >= samplesPerPeriod)
             {
                 m_SampleIndex = 0;
                 Adjust();
@@ -117,8 +125,9 @@ namespace RoadsideParking.Systems
             float upper = (setting?.DynamicUpperTarget ?? 85) / 100f;
             int minFee = setting?.DynamicMinFee ?? 0;
             int maxFee = math.max(minFee, setting?.DynamicMaxFee ?? 50);
+            int step = math.max(1, setting?.DynamicStep ?? kDefaultStep);
 
-            int changed = 0;
+            int changed = 0, sampled = 0;
             foreach (KeyValuePair<Entity, Accum> pair in m_Accum)
             {
                 Entity edge = pair.Key;
@@ -126,10 +135,12 @@ namespace RoadsideParking.Systems
                     continue;
                 ParkingRule rule = EntityManager.GetComponentData<ParkingRule>(edge);
                 Accum a = pair.Value;
+                if (a.m_CountLeft > 0) sampled++;
+                if (a.m_CountRight > 0) sampled++;
 
                 int2 direction = 0;
-                int feeLeft = NewFee(rule, false, a.m_SumLeft, a.m_CountLeft, lower, upper, minFee, maxFee, ref direction.x);
-                int feeRight = NewFee(rule, true, a.m_SumRight, a.m_CountRight, lower, upper, minFee, maxFee, ref direction.y);
+                int feeLeft = NewFee(rule, false, a.m_SumLeft, a.m_CountLeft, lower, upper, minFee, maxFee, step, ref direction.x);
+                int feeRight = NewFee(rule, true, a.m_SumRight, a.m_CountRight, lower, upper, minFee, maxFee, step, ref direction.y);
                 m_LastChange[edge] = direction;
 
                 if (feeLeft >= 0 || feeRight >= 0)
@@ -150,31 +161,35 @@ namespace RoadsideParking.Systems
             foreach (Entity edge in stale)
                 m_LastChange.Remove(edge);
 
-            if (changed > 0)
-                Mod.log.Info($"Dynamic pricing: adjusting {changed} segment(s)");
+            Mod.log.Info($"Dynamic pricing: end of period, {sampled} side(s) sampled, adjusting {changed} segment(s)");
         }
 
         /// <returns>The new fee, or −1 if it does not change.</returns>
         private static int NewFee(ParkingRule rule, bool rightSide, float sum, int count,
-            float lower, float upper, int minFee, int maxFee, ref int direction)
+            float lower, float upper, int minFee, int maxFee, int step, ref int direction)
         {
             if (count == 0 || !rule.IsDynamic(rightSide) || rule.IsBanned(rightSide))
                 return -1;
 
-            int current = rule.GetFee(rightSide);
-            if (current == ParkingRule.kUseDefaultFee)
-                current = minFee;
+            // Bring the stored fee into the configured range first, so the adjustment starts from it
+            // (e.g. minimum raised to 10 while the fee was 0: a raise of 15 gives 25, not 15)
+            int stored = rule.GetFee(rightSide);
+            int current = stored == ParkingRule.kUseDefaultFee ? minFee : math.clamp(stored, minFee, maxFee);
 
             float average = sum / count;
             int target = current;
-            if (average > upper)
-                target = current + kStep;
+            if (average >= upper)
+            {
+                // One step at the upper target, plus one more for every further kRaiseBand (small epsilon for float error)
+                int steps = 1 + (int)math.floor((average - upper) / kRaiseBand + 1e-4f);
+                target = current + step * steps;
+            }
             else if (average < lower)
-                target = current - kStep;
+                target = current - step;
             target = math.clamp(target, minFee, maxFee);
 
             direction = math.sign(target - current);
-            return target != current ? target : -1;
+            return target != stored ? target : -1;
         }
     }
 }

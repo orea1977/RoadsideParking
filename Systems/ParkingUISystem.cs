@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using Colossal.UI.Binding;
 using Game.Common;
 using Game.Net;
+using Game.Prefabs;
+using ParkingLane = Game.Net.ParkingLane;
 using Game.Tools;
 using Game.UI;
 using RoadsideParking.Components;
@@ -25,6 +27,8 @@ namespace RoadsideParking.Systems
         private EntityQuery m_LaneQuery;
         private RawValueBinding m_StatsBinding;
         private bool m_StatsOpen;
+        /// <summary>Log a breakdown of the counted parking lanes once each time the statistics panel is opened (diagnostics).</summary>
+        private bool m_LogBreakdown;
         private int m_StatsCounter;
 
         private readonly HashSet<Entity> m_Streets = new HashSet<Entity>();
@@ -55,6 +59,7 @@ namespace RoadsideParking.Systems
             AddBinding(new TriggerBinding<bool>(ParkingRuleSection.kBindingGroup, "setStatsOpen", open =>
             {
                 m_StatsOpen = open;
+                m_LogBreakdown = open;
                 m_StatsCounter = kStatsInterval; // compute once right away when opened
             }));
         }
@@ -69,6 +74,11 @@ namespace RoadsideParking.Systems
                 m_StatsCounter = 0;
                 ComputeStats();
                 m_StatsBinding.Update();
+                if (m_LogBreakdown)
+                {
+                    m_LogBreakdown = false;
+                    LogLaneBreakdown();
+                }
             }
         }
 
@@ -115,6 +125,74 @@ namespace RoadsideParking.Systems
                     m_Parked += parked;
                 }
             }
+        }
+
+        /// <summary>
+        /// Diagnostics: splits the parking lanes counted as roadside parking by kind, to check whether the total is plausible.
+        /// </summary>
+        private void LogLaneBreakdown()
+        {
+            int total = 0, buildingRoads = 0, virtualLanes = 0, special = 0, unmarked = 0, zeroSlots = 0;
+            int unmarkedSlots = 0, markedSlots = 0;
+            var edges = new HashSet<Entity>();
+            var buildingEdges = new HashSet<Entity>();
+            var roadTypes = new Dictionary<string, int>();
+
+            using NativeArray<Entity> lanes = m_LaneQuery.ToEntityArray(Allocator.Temp);
+            using NativeArray<Owner> owners = m_LaneQuery.ToComponentDataArray<Owner>(Allocator.Temp);
+            for (int i = 0; i < lanes.Length; i++)
+            {
+                Entity edge = owners[i].m_Owner;
+                if (!EntityManager.HasComponent<Road>(edge))
+                    continue;
+                // Virtual lanes are excluded from the statistics; count them separately
+                if (ParkingStats.IsVirtual(EntityManager.GetComponentData<ParkingLane>(lanes[i])))
+                {
+                    virtualLanes++;
+                    continue;
+                }
+                if (!m_Stats.TryGetLane(lanes[i], out ParkingLane lane, out int slots, out _))
+                    continue;
+
+                total++;
+                edges.Add(edge);
+                // A road that is itself owned by something is part of a building or another object (e.g. a parking lot's internal road)
+                if (EntityManager.HasComponent<Owner>(edge))
+                {
+                    buildingRoads++;
+                    buildingEdges.Add(edge);
+                }
+                if ((lane.m_Flags & ParkingLaneFlags.SpecialVehicles) != 0) special++;
+                if (slots == 0) zeroSlots++;
+
+                string types = "?";
+                if (EntityManager.HasComponent<PrefabRef>(lanes[i]) &&
+                    EntityManager.HasComponent<ParkingLaneData>(EntityManager.GetComponentData<PrefabRef>(lanes[i]).m_Prefab))
+                {
+                    ParkingLaneData data = EntityManager.GetComponentData<ParkingLaneData>(EntityManager.GetComponentData<PrefabRef>(lanes[i]).m_Prefab);
+                    types = data.m_RoadTypes.ToString();
+                    if (data.m_SlotInterval > 0f) markedSlots += slots;
+                    else
+                    {
+                        unmarked++;
+                        unmarkedSlots += slots;
+                    }
+                }
+                roadTypes.TryGetValue(types, out int count);
+                roadTypes[types] = count + 1;
+            }
+
+            var typeText = new System.Text.StringBuilder();
+            foreach (KeyValuePair<string, int> pair in roadTypes)
+                typeText.Append($" {pair.Key}={pair.Value}");
+
+            Mod.log.Info(
+                $"Parking lane breakdown: {total} lane(s) on {edges.Count} road segment(s) " +
+                $"({(edges.Count > 0 ? (float)total / edges.Count : 0f):0.0} per segment); " +
+                $"on roads owned by buildings/objects: {buildingRoads} lane(s) on {buildingEdges.Count} segment(s); " +
+                $"virtual (not counted): {virtualLanes}; special vehicles: {special}; no spaces: {zeroSlots}; " +
+                $"unmarked: {unmarked} lane(s) / {unmarkedSlots} space(s), marked: {total - unmarked} lane(s) / {markedSlots} space(s); " +
+                $"road types:{typeText}");
         }
 
         private void WriteStats(IJsonWriter writer)
